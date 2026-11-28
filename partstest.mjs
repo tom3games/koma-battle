@@ -6,12 +6,15 @@ const o = await begin(url, { sp: 0, w: 960, h: 540, stage: 0 })
 const pb = async i => (await o.k(i)).pb
 await o.place(0, -8, 0, 0, 0, 1); await o.place(1, 6, 0, 0, 0, 1); await wait(1500)
 ok((await pb(1)).every(v => v === 1), `最初は3パーツとも満タン ${JSON.stringify(await pb(1))}`)
-// 刃: 横から何度もぶつける
+// 刃: 横から何度もぶつける（床の高さに置く: すり鉢の中心は低いので、空中から落ちる当たりにならないよう実測の高さで置く）
 for (let i = 0; i < 14 && (await pb(1))[0] > 0; i++) {
-  await send(o.p, 'gauge|0'); await o.place(0, -2, 0, 0, 0, 0.3); await o.place(1, 1, 0, 0, 0, 0.3); await wait(200)
-  await o.place(0, -1.2, 0, 14, 0, 0.3); await wait(450)
+  await send(o.p, 'gauge|0'); await o.place(1, 5, 0, 0, 0, 3); await wait(500)
+  const g1 = (await o.k(1)).gh
+  await o.place(0, 3.2, 0, 0, 0, g1 + 0.05); await wait(250)
+  await o.place(0, 3.4, 0, 14, 0, g1 + 0.05); await wait(450)
 }
-const b = await pb(1); ok(b[0] < 1, `横の体当たりで刃が削れる ${b[0].toFixed(2)}`)
+const b = await pb(1); if (b[0] >= 1) console.log('DIAG blade-unworn', JSON.stringify({ hits: (await o.evs('hit')).map(e => [e.a, e.b, +e.vn.toFixed(1), e.big]).slice(0, 12), n: (await o.evs('hit')).length, e1: await o.k(1), e0: await o.k(0), fightT: await o.tm() }).slice(0, 900))
+ok(b[0] < 1, `横の体当たりで刃が削れる ${b[0].toFixed(2)}`)
 await send(o.p, 'timescale|1')
 // 円盤: 上から
 for (let i = 0; i < 12 && (await pb(1))[1] > 0; i++) {

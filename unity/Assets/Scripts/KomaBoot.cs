@@ -330,7 +330,7 @@ public partial class KomaBoot : MonoBehaviour
     // 2026-11-28 本人「必殺が簡単にたまりすぎ」: 時間 2.2→1.0/秒、当てた時 ×1.5→×0.9、当てられた時 ×1.1→×0.6
     public float GaugeTime = 1.6f, GaugeDealt = 1.8f, GaugeTaken = 1.1f;
     // 受けるダメージの倍率 [ステージ, 型]（型 0 なし・1 速度・2 攻撃・3 重量）。typemix.mjs（3体とも CPU）で測って合わせる
-    static readonly float[,] TypeTake = { { 1f, 0.7f, 1.1f, 0.85f }, { 1f, 1f, 1f, 0.75f }, { 1f, 1f, 1f, 1.15f } };
+    static readonly float[,] TypeTake = { { 1f, 0.55f, 1.4f, 0.85f }, { 1f, 1f, 1f, 0.75f }, { 1f, 0.8f, 1f, 1.15f } };
     static readonly float[] StageDmg = { 1.2f, 1f, 1f };   // ステージごとの与ダメの倍率（ボウルの試合が長いので上げる）
     bool rmbHold; float rmbT, evoCharge;
     public float HeavyDecayK = 2.4f;   // 2026-11-28 本人「重量型が強すぎる」: 質量1.4を超えた分だけ回転が早く減る（重量型 1.65 で×2.0）

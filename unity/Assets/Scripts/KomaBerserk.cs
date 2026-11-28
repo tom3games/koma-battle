@@ -14,8 +14,8 @@ public partial class KomaBoot
     const float BzEvoSec = 10f, BzEvoSpeedMul = 1.8f, BzEvoAtkMul = 2.5f, BzKillBonusSec = 2f, BzKillBonusSpin = 0.05f, BzMaxAfter = 0.2f, BzEvoStagger = 2f;
     const float ClawLife = 3f, ClawSpin = 3f, ClawFlinch = 0.35f, ClawGap = 1.2f, ClawRadius = 1.3f, BzBurstR = 12f, BzBurstPush = 19f;
 
-    public float BzSpeed(Koma k) => k.bzT > 0 ? (k.evo ? BzEvoSpeedMul : BzSpeedMul) : (k.bzStagger > 0 ? 0.5f : (trailT[k.idx] > 0 ? 1.35f : 1f));   // ソニック・トレイルの間は走る速さも上がる
-    public float BzAtk(Koma k, float soft) => k.bzT > 0 ? (k.evo ? BzEvoAtkMul : BzAtkMul) : (trailT[k.idx] > 0 ? 1.3f : 1f);   // ソニック・トレイルの間は攻撃も1.3倍
+    public float BzSpeed(Koma k) => k.bzT > 0 ? (k.evo ? BzEvoSpeedMul : BzSpeedMul) : (k.bzStagger > 0 ? 0.5f : (trailT[k.idx] > 0 ? 1.25f : 1f));   // ソニック・トレイルの間は走る速さも上がる
+    public float BzAtk(Koma k, float soft) => k.bzT > 0 ? (k.evo ? BzEvoAtkMul : BzAtkMul) : (trailT[k.idx] > 0 ? 1f : 1f);   // ソニック・トレイルの間の攻撃倍率は等倍（他の必殺の中ほどに収めるため外した）
 
     // 暴走: 操作が効きにくく、一番近い相手へ自動で引っぱられ、小さく蛇行する
     Vector2 BzSteer(Koma k, Vector2 mv, float dt)
