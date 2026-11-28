@@ -15,7 +15,7 @@ public partial class KomaBoot
     const float ClawLife = 3f, ClawSpin = 3f, ClawFlinch = 0.35f, ClawGap = 1.2f, ClawRadius = 1.3f, BzBurstR = 12f, BzBurstPush = 19f;
 
     public float BzSpeed(Koma k) => k.bzT > 0 ? (k.evo ? BzEvoSpeedMul : BzSpeedMul) : (k.bzStagger > 0 ? 0.5f : (trailT[k.idx] > 0 ? 1.35f : 1f));   // ソニック・トレイルの間は走る速さも上がる
-    public float BzAtk(Koma k, float soft) => k.bzT > 0 ? (k.evo ? BzEvoAtkMul : BzAtkMul) : 1f;
+    public float BzAtk(Koma k, float soft) => k.bzT > 0 ? (k.evo ? BzEvoAtkMul : BzAtkMul) : (trailT[k.idx] > 0 ? 1.3f : 1f);   // ソニック・トレイルの間は攻撃も1.3倍
 
     // 暴走: 操作が効きにくく、一番近い相手へ自動で引っぱられ、小さく蛇行する
     Vector2 BzSteer(Koma k, Vector2 mv, float dt)

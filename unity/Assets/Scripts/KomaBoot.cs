@@ -330,7 +330,8 @@ public partial class KomaBoot : MonoBehaviour
     // 2026-11-28 本人「必殺が簡単にたまりすぎ」: 時間 2.2→1.0/秒、当てた時 ×1.5→×0.9、当てられた時 ×1.1→×0.6
     public float GaugeTime = 1.6f, GaugeDealt = 1.8f, GaugeTaken = 1.1f;
     // 受けるダメージの倍率 [ステージ, 型]（型 0 なし・1 速度・2 攻撃・3 重量）。typemix.mjs（3体とも CPU）で測って合わせる
-    static readonly float[,] TypeTake = { { 1f, 0.7f, 1.1f, 0.85f }, { 1f, 1f, 1f, 0.75f }, { 1f, 1f, 1f, 1f } };
+    static readonly float[,] TypeTake = { { 1f, 0.7f, 1.1f, 0.85f }, { 1f, 1f, 1f, 0.75f }, { 1f, 1f, 1f, 1.15f } };
+    static readonly float[] StageDmg = { 1.2f, 1f, 1f };   // ステージごとの与ダメの倍率（ボウルの試合が長いので上げる）
     bool rmbHold; float rmbT, evoCharge;
     public float HeavyDecayK = 2.4f;   // 2026-11-28 本人「重量型が強すぎる」: 質量1.4を超えた分だけ回転が早く減る（重量型 1.65 で×2.0）
     public float TurnSudden = 70f, TurnDecayMul = 0.8f, TurnWear = 0.8f, TurnGain = 0.6f, TurnSpeedK = 0.5f;
@@ -400,7 +401,7 @@ public partial class KomaBoot : MonoBehaviour
         if (phase == "fight" && !sudden && !practice)
         {
             int act = 0, alv = 0; foreach (var k in komas) if (k.root.activeSelf) { act++; if (k.alive) alv++; }
-            if (fightT > (Arena.Stage == 1 ? 70f : Arena.Stage == 2 ? TurnSudden : 100f) || (act >= 4 && alv <= 2 && fightT > (Arena.Stage == 1 ? 35f : Arena.Stage == 2 ? TurnSudden * 0.5f : 50f))) { sudden = true; suddenAt = fightT; Arena.StartCollapse(); Emit("{\"t\":\"e\",\"k\":\"sudden\"}"); }
+            if (fightT > (Arena.Stage == 1 ? 70f : Arena.Stage == 2 ? TurnSudden : 72f) || (act >= 4 && alv <= 2 && fightT > (Arena.Stage == 1 ? 35f : Arena.Stage == 2 ? TurnSudden * 0.5f : 50f))) { sudden = true; suddenAt = fightT; Arena.StartCollapse(); Emit("{\"t\":\"e\",\"k\":\"sudden\"}"); }
         }
         if (phase == "fight")   // 2026-11-28 本人「勝った後、ステージの崩壊とかコマの移動は止めて」: 決着後は崩落・穴・床の回転を止める
         {
@@ -1482,7 +1483,7 @@ public partial class KomaBoot : MonoBehaviour
         dmg *= HitScale * Mathf.Clamp(1.4f - 0.4f * to.st.speed, 0.7f, 1.15f) * (Arena.Stage == 2 ? 1f : Mathf.Pow(Mathf.Max(0.6f, from.st.atk), Arena.Stage == 1 ? -0.9f : -0.5f));   // 攻撃型の与ダメを少し抑える（ターンテーブルは別式）   // 2026-11-29 速度型が受けるダメージを少し減らす（速いコマは当たりをいなす）。重い・遅いコマはわずかに増える
         if (Arena.Stage == 2) dmg *= Mathf.Clamp(1.9f - TurnSpeedK * to.st.speed, 0.5f, 1.4f) * Mathf.Pow(Mathf.Max(0.5f, from.st.atk), -1.1f) * 0.85f;   // ターンテーブル: 速く動き回れるコマは回る床の上で衝撃をいなす（受けるダメージが減る）。遅いコマは受けが増える
         if (to.shieldT > 0) dmg *= 0.2f; if (to.anchorT > 0) dmg *= 0.35f; if (to.specialPhase == 30) dmg *= 0.4f; if (to.chainTo != null) dmg *= 0.5f;
-        dmg *= TypeTake[Mathf.Clamp(Arena.Stage, 0, 2), to.tclass];   // 型ごとの受けるダメージの補正（CPU 同士で測って合わせる）
+        dmg *= TypeTake[Mathf.Clamp(Arena.Stage, 0, 2), to.tclass] * StageDmg[Mathf.Clamp(Arena.Stage, 0, 2)];   // 型ごとの受けるダメージの補正（CPU 同士で測って合わせる）
         dmg *= BzAtk(from, 1f);
         if (trailT[to.idx] > 0) dmg *= 0.8f;   // ソニック・トレイル中は受けるダメージが2割減る
         to.lastHitter = from;

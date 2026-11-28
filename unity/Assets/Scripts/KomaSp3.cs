@@ -7,7 +7,7 @@ using UnityEngine;
 public partial class KomaBoot
 {
     // 数字の調整はここ
-    const float TrailSec = 5f, TrailLife = 3f, TrailDmg = 8f, TrailKnock = 10f, TrailRadius = 1.4f, TrailGap = 0.7f, TrailFlinch = 0.4f;
+    const float TrailSec = 5f, TrailLife = 3f, TrailDmg = 10f, TrailKnock = 10f, TrailRadius = 1.4f, TrailGap = 0.7f, TrailFlinch = 0.4f;
     const float MirageSec = 6f, MirageSide = 2.4f, MirageDmg = 2.5f, MirageKnock = 6f;
     // 強い技ほど多く要る（ゲージは0〜100）。メテオ テンペスト ファントム・レイド イージス アンカー スパイラル アロー チェイン トレイル ミラージュ
     public static readonly float[] SpNeed = { 90f, 100f, 70f, 80f, 85f, 70f, 100f, 80f, 75f, 90f, 85f };
