@@ -213,6 +213,8 @@ public partial class KomaBoot : MonoBehaviour
             case "cpusp": cpuSpMode = (int)N(0); break;   // 検査用: CPU の必殺を固定（-1 でランダム）
             case "setsp": komas[(int)N(1)].sp = (int)N(0); break;
             case "pitstart": pitForced = true; break;
+            case "seccrack": Arena.StartCrack(); Arena.ForceCrack((int)N(0)); break;   // 検査用: 区画にヒビを入れる
+            case "secimpact": FloorImpact(new Vector3(N(0), 0, N(1)), N(2)); break;   // 検査用: 床に衝撃を与える
             case "cpupas": cpuPasMode = (int)N(0); break;
             case "assist": assistOn = N(0) > 0; break;
             case "strike": SpawnStrike(komas[(int)N(1)], komas[(int)N(0)]); break;   // 検査用: 雷（0=標的 1=撃つ側）
@@ -1349,7 +1351,7 @@ public partial class KomaBoot : MonoBehaviour
             if (k.specialPhase == 0 && k.dashT > 0 && impactV > 10f) k.dashT = 0.15f;
         }
 
-        if (k.alive && (np.y < -5f || (new Vector2(np.x, np.z).magnitude > Arena.Edge + 0.4f && np.y < Arena.Bowl(Arena.R)))) KO(k, Arena.PitOpen && new Vector2(np.x, np.z).magnitude < Arena.PitR + 0.6f ? "pit" : "out");
+        if (k.alive && (np.y < -5f || (new Vector2(np.x, np.z).magnitude > Arena.Edge + 0.4f && np.y < Arena.Bowl(Arena.R)))) KO(k, (Arena.PitOpen && new Vector2(np.x, np.z).magnitude < Arena.PitR + 0.6f) || (Arena.SectorsBroken() > 0 && new Vector2(np.x, np.z).magnitude < Arena.KeepR + 0.6f) ? "pit" : "out");   // 割れた区画に落ちたら「穴に落ちた」
         if (np.y < -40f) { np.y = -40f; v = Vector3.zero; }
         k.pos = np; k.vel = v;
         if (k.rescueSet) { k.pos = k.rescue; k.vel = Vector3.zero; k.grounded = false; k.rescueSet = false; }
@@ -1359,6 +1361,8 @@ public partial class KomaBoot : MonoBehaviour
     void Landed(Koma k, Vector3 at, float impactV, Vector3 v)
     {
         float s = Mathf.Clamp01((impactV - 6f) / 24f);
+        { float ee = impactV * k.st.mass; if (Arena.Stage == 0 && phase == "fight" && new Vector2(at.x, at.z).magnitude > Arena.SecR0) { if (ee > 6f) Arena.secDbg[0]++; if (ee > 9f) Arena.secDbg[1]++; if (ee > 12f) Arena.secDbg[2]++; if (ee > 16f) Arena.secDbg[3]++; } }
+        FloorImpact(at, Mathf.Clamp01((impactV * k.st.mass - 8f) / 10f) * 0.35f);   // 強い着地（高い所・急降下・重い型）は、ヒビの入った床を削る
         if (impactV > 8f) Strain(k, StrainLand * Mathf.Clamp01((impactV - 8f) / 18f));   // 高い所からの着地は高さに比例して軸が削れる（一番多め）
         k.Land(impactV, new Vector3(v.x, 0, v.z));
         Dust(at, Mathf.RoundToInt(6 + 26 * s));
@@ -1512,6 +1516,8 @@ public partial class KomaBoot : MonoBehaviour
         }
         to.lastTakenT = fightT;
         if (trailT[to.idx] > 0) dmg *= 0.8f;   // ソニック・トレイル中は受けるダメージが2割減る
+        if (Arena.Stage == 0 && phase == "fight" && new Vector2(to.pos.x, to.pos.z).magnitude > Arena.SecR0) { if (dmg > 3f) Arena.secDbg[4]++; if (dmg > 6f) Arena.secDbg[5]++; if (dmg > 10f) Arena.secDbg[6]++; if (dmg > 14f) Arena.secDbg[7]++; }
+        FloorImpact(to.pos, Mathf.Clamp01((dmg - 3f) / 9f) * 0.25f);   // 強い当たりも同じ
         to.lastHitter = from;
         to.spin -= dmg; to.lossHit += dmg; to.lastHitT = fightT;
         if (to.evoShield && to.shieldT > 0 && from != to && from.alive) { float rf = dmg * EvoReflect; from.spin -= rf; from.lossHit += rf; Spark(from.Center, Vector3.up, 16, 1f); if (from.spin <= 0) { from.spin = 0; KO(from, "spin"); } }   // イージス進化版: 受けた分の一部を相手へ跳ね返す

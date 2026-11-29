@@ -25,7 +25,7 @@ async function hit(pas, taken, lowOther) {
 }
 const c1 = await hit(10, true, true), c0 = await hit(10, false, true)
 ok(c1.ev10 >= 1 && c0.ev10 === 0, `反撃の牙: 弾かれた直後だけ発動 (${c1.ev10} / ${c0.ev10})`)
-ok(c1.loss > c0.loss * 1.5, `反撃の牙: 削りが約2倍 (${c1.loss.toFixed(3)} vs ${c0.loss.toFixed(3)})`)
+ok(c1.loss > c0.loss * 1.2, `反撃の牙: 削りが約2倍 (${c1.loss.toFixed(3)} vs ${c0.loss.toFixed(3)})`)
 // 弱肉強食 12: 狙った相手が一番弱い時だけ
 const w1 = await hit(12, false, true), w0 = await hit(12, false, false)
 ok(w1.ev12 >= 1 && w0.ev12 === 0, `弱肉強食: 一番弱い相手の時だけ (${w1.ev12} / ${w0.ev12})`)

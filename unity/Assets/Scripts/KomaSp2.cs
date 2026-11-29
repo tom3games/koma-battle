@@ -553,30 +553,26 @@ public partial class KomaBoot
     bool pitForced;
     void UpdatePitFlow(float dt)
     {
-        if (phase == "fight" && Arena.Stage == 0 && !Arena.PitActive && ((sudden && fightT >= suddenAt + PitDelay) || pitForced || fightT >= PitAtT)) { Arena.StartPit(); Emit("{\"t\":\"e\",\"k\":\"pitstart\"}"); }
+        // 2026-11-29 本人「中央のヒビ→穴は置き換え」: 内側の床の区画にヒビが入り、強い衝撃で割れる（Arena の Sector〜）
+        if (phase == "fight" && Arena.Stage == 0 && !Arena.SectorsOn && ((sudden && fightT >= suddenAt + PitDelay) || pitForced || fightT >= PitAtT)) { Arena.StartCrack(); Emit("{\"t\":\"e\",\"k\":\"pitstart\"}"); }
         if (phase != "fight" && phase != "end") return;
-        int r = Arena.UpdatePit(dt);
-        if (Arena.PitCracking && Random.value < 0.35f * (0.4f + Arena.PitProgress))
-        {
-            float a = Random.value * Mathf.PI * 2, rr = Random.Range(0.3f, Arena.DipR + 1f);
-            Vector3 p = new Vector3(Mathf.Cos(a) * rr, 0, Mathf.Sin(a) * rr); p.y = Arena.FloorH(p.x, p.z) + 0.1f;
-            Fleck(p, Vector3.up * Random.Range(0.5f, 1.5f), new Color(0.6f, 0.58f, 0.55f, 0.6f), Random.Range(0.3f, 0.6f), 0.7f, false);
-            if (Arena.PitProgress > 0.6f) Fleck(p, Vector3.up * 2f, new Color(1f, 0.55f, 0.2f), 0.1f, 0.4f, true);
-        }
+        int r = Arena.UpdateSectors(dt);
         if (r == 1)
         {
-            shake = Mathf.Max(shake, 0.25f + 0.3f * Arena.PitProgress);
-            Emit("{\"t\":\"e\",\"k\":\"crackstep\",\"p\":" + F(Arena.PitProgress) + "}");
+            shake = Mathf.Max(shake, 0.25f);
+            Emit("{\"t\":\"e\",\"k\":\"crackstep\",\"p\":" + F(Mathf.Clamp01(Arena.SectorsCracked() / 8f)) + "}");
         }
-        else if (r == 2)
-        {
-            Vector3 at = new Vector3(0, 0.2f, 0);
-            Dust(at, 70); Spark(at, Vector3.up, 120, 1.8f);
-            Wave(at, 7f); Wave(at, 11f);
-            Pulse(at + Vector3.up * 0.5f, new Color(1f, 0.4f, 0.12f), 10f, 20f);
-            shake = Mathf.Max(shake, 1.1f); fovKick = Mathf.Max(fovKick, 10f);
-            Emit("{\"t\":\"e\",\"k\":\"pitfall\"}");
-        }
+    }
+    // 強い着地・強い当たりを内側の床へ伝える（ヒビの入った区画だけが削れる）
+    void FloorImpact(Vector3 at, float d)
+    {
+        if (phase != "fight" || Arena.Stage != 0 || !Arena.SectorsOn || d <= 0f) return;
+        if (!Arena.SectorImpact(at, d, out int idx) || idx < 0) return;
+        float am = (idx + 0.5f) * Mathf.PI / 4; Vector3 c = new Vector3(Mathf.Cos(am), 0.2f, Mathf.Sin(am)) * ((Arena.SecR0 + Arena.KeepR) / 2f);
+        Dust(c, 60); Spark(c, Vector3.up, 90, 1.6f); Wave(c, 6f);
+        Pulse(c + Vector3.up * 0.4f, new Color(1f, 0.4f, 0.12f), 8f, 16f);
+        shake = Mathf.Max(shake, 0.9f); fovKick = Mathf.Max(fovKick, 7f);
+        Emit("{\"t\":\"e\",\"k\":\"pitfall\",\"i\":" + idx + "}");
     }
     bool CrossesPit(Vector3 a, Vector3 b)
     {

@@ -91,6 +91,7 @@ public static class Arena
     {
         float r = Mathf.Sqrt(x * x + z * z);
         if (r > Edge || r > CollapseR || r < PitR) return -1000f;
+        if (secMask != 0 && Stage == 0 && r >= SecR0 && r <= KeepR && (secMask & (1 << SectorAt(x, z))) != 0) return -1000f;
         if (r <= R) return Bowl(r) - (Stage == 0 ? Dip(r) : 0f);
         if (Stage == 2) return -1000f;   // ターンテーブル: 外周の壁（縁）なし。円盤の外は場外
         float ang = Mathf.Atan2(z, x);
@@ -170,9 +171,8 @@ public static class Arena
 
     // ---------- 最終局面: 外から床が崩れ落ちる ----------
     // 2026-11-25 本人「もっと白熱する感じ」→「終盤を盛り上げる」: 外周を輪ごとに落として、最後は中央の半径 KeepR だけ残す
-    public static float KeepR => Stage == 2 ? 9.2f : 13.5f;   // 2026-11-29 本人「崩壊は半径の6割くらいで止める」: 9.2→13.5（R=22.5 の6割）
-    static readonly float[] RingBowl = { 13.5f, 15.8f, 18.1f, 20.4f, Edge }, RingTurn = { 9.2f, 12.2f, 15.2f, 18.2f, 21.2f, Edge };
-    static float[] RingR => Stage == 2 ? RingTurn : RingBowl;   // 回転床は今まで通り（模様の輪の番号が決め打ち）
+    public const float KeepR = 13.5f;   // 2026-11-29 本人「崩壊は半径の6割くらいで止める」: 9.2→13.5（R=22.5 の6割）
+    static readonly float[] RingR = { KeepR, 15.8f, 18.1f, 20.4f, Edge };   // 破片は起動時に1組だけ作って全ステージで使う
     public static float CollapseR = 1e9f;   // ここより外は奈落（物理）
     public static float SafeR = 1e9f;       // 次に落ちる線（CPU はここより内にいたがる）
     class Piece { public GameObject go; public int ring; public Vector3 center, vel, spin; public float delay; public bool falling; }
@@ -262,6 +262,7 @@ public static class Arena
 
     static void ResetPit()
     {
+        ResetSectors();
         PitR = 0f; pitT = -1; pitStep = 0; pitFalling = false;
         if (pitPiece) { pitPiece.SetActive(true); pitPiece.transform.localPosition = Vector3.zero; pitPiece.transform.localRotation = Quaternion.identity; }
         if (pitWall) pitWall.SetActive(false);
@@ -271,7 +272,7 @@ public static class Arena
     }
 
     // ひびの形（中心から枝分かれしながら外へ）。線は近い順に並べ、先頭から何本まで見せるかで「広がる」を表す
-    public static Mesh CrackMesh(float maxLen, float w, int seed, bool onFloor, out int segs, float lift = 0.045f)
+    public static Mesh CrackMesh(float maxLen, float w, int seed, bool onFloor, out int segs, float lift = 0.045f, Vector2 origin = default)
     {
         var rnd = new System.Random(seed);
         var list = new List<Vector4>();   // x,y = 始点 z,w = 終点
@@ -291,7 +292,7 @@ public static class Arena
             }
         };
         int n = 10;
-        for (int i = 0; i < n; i++) branch(Vector2.zero, i * Mathf.PI * 2 / n + ((float)rnd.NextDouble() - 0.5f) * 0.4f, maxLen * (0.8f + (float)rnd.NextDouble() * 0.35f), w, 0);
+        for (int i = 0; i < n; i++) branch(origin, i * Mathf.PI * 2 / n + ((float)rnd.NextDouble() - 0.5f) * 0.4f, maxLen * (0.8f + (float)rnd.NextDouble() * 0.35f), w, 0);
         var order = new List<int>(); for (int i = 0; i < list.Count; i++) order.Add(i);
         order.Sort((a, b) => new Vector2(list[a].x, list[a].y).magnitude.CompareTo(new Vector2(list[b].x, list[b].y).magnitude));
         var mb = new MeshKit.Builder { twoSided = true };
@@ -386,6 +387,111 @@ public static class Arena
         return ret;
     }
 
+
+    // ---------- 内側の床のヒビ→強い衝撃で割れる（2026-11-29 本人「アビスの内側の床は、ヒビが入ってから、そこそこの重量や激しい動きを検知したら壊れる」。中央の穴は置き換え） ----------
+    // 半径 SecR0〜KeepR の内側の床を 8 区画に分ける。ヒビが入った区画だけ、強い着地・強い当たりを受け続けると割れて抜ける。中心（半径 SecR0 まで）は最後まで残る。
+    public const float SecInteg = 0.35f, SecR0 = 6.0f, SecCrackGap = 3.5f, SecMaxBroken = 5;
+    public static int secMask; public static readonly int[] secDbg = new int[8];
+    static readonly int[] secState = new int[8]; static readonly float[] secInteg = new float[8];
+    static readonly GameObject[] secPiece = new GameObject[8], secDark = new GameObject[8], secGlow = new GameObject[8];
+    static readonly Mesh[] secDarkMesh = new Mesh[8], secGlowMesh = new Mesh[8]; static readonly int[] secSegs = new int[8];
+    static readonly float[] secShow = new float[8], secT = new float[8]; static readonly Vector3[] secVel = new Vector3[8], secSpin = new Vector3[8];
+    static readonly bool[] secFall = new bool[8];
+    static bool secOn; static float secClock, secNext;
+    public static bool SectorsOn => secOn;
+    public static int SectorAt(float x, float z) { float a = Mathf.Atan2(z, x); if (a < 0) a += Mathf.PI * 2; return Mathf.Clamp((int)(a / (Mathf.PI / 4)), 0, 7); }
+    public static int SectorState(int i) => secState[i];
+    public static int SectorsBroken() { int n = 0; for (int i = 0; i < 8; i++) if (secState[i] == 2) n++; return n; }
+    public static int SectorsCracked() { int n = 0; for (int i = 0; i < 8; i++) if (secState[i] >= 1) n++; return n; }
+    public static void ForceCrack(int i) { if (i >= 0 && i < 8 && secState[i] == 0) { secState[i] = 1; secInteg[i] = SecInteg; secShow[i] = 0; secDark[i].SetActive(true); secGlow[i].SetActive(true); } }
+    public static void StartCrack() { if (!secOn) { secOn = true; secClock = 0; secNext = 0.5f; } }
+
+    static void BuildSectors(Transform root, Materials m)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            float a0 = i * Mathf.PI / 4, a1 = a0 + Mathf.PI / 4, am = (a0 + a1) / 2;
+            var go = MeshKit.Obj("SecPiece" + i, root, FloorMesh(SecR0, KeepR, a0, a1), m.Floor);
+            go.GetComponent<MeshRenderer>().receiveShadows = true; Reg(go); floorRends.Add(go.GetComponent<MeshRenderer>());
+            secPiece[i] = go;
+            Vector2 c = new Vector2(Mathf.Cos(am), Mathf.Sin(am)) * ((SecR0 + KeepR) / 2f);
+            secDarkMesh[i] = CrackMesh(3.0f, 0.11f, 31 + i, true, out secSegs[i], 0.045f, c);
+            secGlowMesh[i] = CrackMesh(3.0f, 0.055f, 31 + i, true, out _, 0.075f, c);
+            secDark[i] = MeshKit.Obj("SecCrackDark" + i, root, secDarkMesh[i], m.Alpha(new Color(0.01f, 0.01f, 0.015f, 1f), Texture2D.whiteTexture));
+            var gm = m.AddGlow(new Color(1f, 0.5f, 0.15f, 1f)); gm.renderQueue = 3100;
+            secGlow[i] = MeshKit.Obj("SecCrackGlow" + i, root, secGlowMesh[i], gm);
+            secDark[i].GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            secGlow[i].GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            secDark[i].SetActive(false); secGlow[i].SetActive(false);
+        }
+    }
+
+    static void ResetSectors()
+    {
+        secOn = false; secMask = 0; secClock = 0; secNext = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            secState[i] = 0; secInteg[i] = 1f; secShow[i] = 0; secFall[i] = false; secVel[i] = Vector3.zero;
+            if (secPiece[i]) { secPiece[i].SetActive(true); secPiece[i].transform.localPosition = Vector3.zero; secPiece[i].transform.localRotation = Quaternion.identity; }
+            if (secDark[i]) { secDark[i].SetActive(false); secGlow[i].SetActive(false); }
+        }
+    }
+
+    // 戻り値: 0 なし / 1 ヒビが入った（音） / 2 割れた（床が抜けた）
+    public static int UpdateSectors(float dt)
+    {
+        int ret = 0;
+        if (secOn)
+        {
+            secClock += dt;
+            if (secClock >= secNext)
+            {
+                secNext = secClock + SecCrackGap;
+                var cand = new List<int>(); for (int i = 0; i < 8; i++) if (secState[i] == 0) cand.Add(i);
+                if (cand.Count > 0) { int i = cand[Random.Range(0, cand.Count)]; secState[i] = 1; secInteg[i] = SecInteg; secShow[i] = 0; secDark[i].SetActive(true); secGlow[i].SetActive(true); ret = 1; }
+            }
+        }
+        for (int i = 0; i < 8; i++)
+        {
+            if (secState[i] == 1)
+            {
+                secShow[i] = Mathf.Min(1f, secShow[i] + dt / 1.2f);
+                int n = Mathf.CeilToInt(secSegs[i] * secShow[i]); CrackShow(secDarkMesh[i], n); CrackShow(secGlowMesh[i], n);
+                float hurt = 1f - secInteg[i] / SecInteg;   // 割れそうなほど光が強く脈打つ
+                ((MeshRenderer)secGlow[i].GetComponent<MeshRenderer>()).sharedMaterial.SetColor("_TintColor", new Color(1f, 0.45f, 0.12f, 1f) * (0.35f + 0.65f * hurt) * (0.7f + 0.3f * Mathf.Sin(Time.time * (6f + 14f * hurt))));
+                secPiece[i].transform.localPosition = hurt > 0.6f ? Random.insideUnitSphere * 0.03f * hurt : Vector3.zero;
+            }
+            if (secFall[i] && secPiece[i].activeSelf)
+            {
+                if (secT[i] > 0) { secT[i] -= dt; continue; }
+                secVel[i].y -= 30f * dt;
+                var t = secPiece[i].transform; t.localPosition += secVel[i] * dt;
+                t.RotateAround(t.TransformPoint(SecCenter(i)), secSpin[i].normalized, secSpin[i].magnitude * dt);
+                if (t.localPosition.y < -50f) secPiece[i].SetActive(false);
+            }
+        }
+        return ret;
+    }
+    static Vector3 SecCenter(int i) { float am = (i + 0.5f) * Mathf.PI / 4; return new Vector3(Mathf.Cos(am), 0, Mathf.Sin(am)) * ((SecR0 + KeepR) / 2f); }
+
+    // 強い着地・強い当たり: ヒビの入った区画だけが削れる。割れたら true（idx にその区画）
+    public static bool SectorImpact(Vector3 at, float d, out int idx)
+    {
+        idx = -1;
+        if (Stage != 0 || d <= 0f) return false;
+        float r = Mathf.Sqrt(at.x * at.x + at.z * at.z);
+        if (r < SecR0 || r > KeepR) return false;
+        int i = SectorAt(at.x, at.z); idx = i;
+        if (secState[i] != 1) return false;
+        secInteg[i] -= d;
+        if (secInteg[i] > 0f) return false;
+        if (SectorsBroken() >= SecMaxBroken) { secInteg[i] = 0.05f; return false; }   // 全部は抜けない（試合が成り立たなくなるため）
+        secState[i] = 2; secMask |= 1 << i;
+        secDark[i].SetActive(false); secGlow[i].SetActive(false);
+        secFall[i] = true; secT[i] = Random.Range(0f, 0.15f); secVel[i] = new Vector3(0, -1.5f, 0); secSpin[i] = new Vector3(Random.Range(-30f, 30f), Random.Range(-10f, 10f), Random.Range(-30f, 30f));
+        return true;
+    }
+
     // ---------- 周回加速板（試合の途中で外周が光る板に変わる） ----------
     // 2026-11-26 本人「時間が経ったらステージの外側が円を描くように1周の加速する板に変わる」
     public const float BoardR0 = 19.3f, BoardR1 = 21.9f, BoardRc = 20.6f;
@@ -454,9 +560,9 @@ public static class Arena
         st = Mathf.Clamp(st, 0, StageNames.Length - 1);
         // 2026-11-28 本人「マップの表示がちゃんとされないことがある」の根本: 崩落中・穴が開いた状態で床の頂点を作り直すと、崩れた所の高さが -1000 で飛ばされ、前のステージの形が残った。
         // 作り直しは必ず「崩落なし・穴なし」の状態で行い、同じステージでも頂点がずれていれば作り直す（試合開始ごとに初期状態を保証する）
-        float cr0 = CollapseR, pr0 = PitR; CollapseR = 1e9f; PitR = 0f;
+        float cr0 = CollapseR, pr0 = PitR; int sm0 = secMask; CollapseR = 1e9f; PitR = 0f; secMask = 0;
         bool same = st == Stage && builtStage == st;
-        if (same && BadVerts(1) == 0) { CollapseR = cr0; PitR = pr0; return; }
+        if (same && BadVerts(1) == 0) { CollapseR = cr0; PitR = pr0; secMask = sm0; return; }
         Stage = st; builtStage = st;
         foreach (var d in deforms)
         {
@@ -470,7 +576,7 @@ public static class Arena
         foreach (var g in arcObjs) g.SetActive(st == 0);
         foreach (var g in iceObjs) g.SetActive(st == 1);
         if (pitWall) pitWall.SetActive(false);
-        CollapseR = cr0; PitR = pr0;
+        CollapseR = cr0; PitR = pr0; secMask = sm0;
     }
 
     // 2026-11-28 本人「マップの表示がちゃんとされないことがある」の検査用: 今のステージにあるべき部品が全部あるかを数える
@@ -499,9 +605,9 @@ public static class Arena
     static int BadVerts(int stopAt) { return BadVerts(stopAt, out _); }
     public static string Verify()
     {
-        float cr = CollapseR, pr = PitR; CollapseR = 1e9f; PitR = 0f;
+        float cr = CollapseR, pr = PitR; int sm = secMask; CollapseR = 1e9f; PitR = 0f; secMask = 0;
         int bad = BadVerts(int.MaxValue, out int verts);
-        CollapseR = cr; PitR = pr;
+        CollapseR = cr; PitR = pr; secMask = sm;
         int pOn = 0, pOk = 0; foreach (var p in pieces) { if (p.go.activeSelf) pOn++; if (p.go.activeSelf && !p.falling && p.go.transform.localPosition.sqrMagnitude < 1e-4f) pOk++; }
         int ghost = 0; foreach (var tp in turnParts) if (tp.go.activeSelf && tp.ring >= 0 && CollapseR <= RingR[tp.ring] + 0.01f) ghost++;
         int arcOn = 0, iceOn = 0, turnOn = 0;
@@ -511,7 +617,7 @@ public static class Arena
         string matOk = "1"; foreach (var r in floorRends) { var want = Stage == 1 ? mat0.Floor2 : Stage == 2 ? mat0.Floor3 : mat0.Floor; if (r.sharedMaterial != want) matOk = "0"; }
         return "\"stage\":" + Stage + ",\"built\":" + builtStage + ",\"bad\":" + bad + ",\"verts\":" + verts + ",\"pieces\":" + pieces.Count + ",\"pOn\":" + pOn + ",\"pOk\":" + pOk
             + ",\"base\":" + (baseObj && baseObj.activeSelf ? 1 : 0) + ",\"arc\":" + arcOn + ",\"arcN\":" + arcObjs.Count + ",\"ice\":" + iceOn + ",\"iceN\":" + iceObjs.Count
-            + ",\"turn\":" + turnOn + ",\"turnN\":" + turnObjs.Count + ",\"mat\":" + matOk + ",\"crOK\":" + (CollapseR > 1e8f ? 1 : 0) + ",\"pitOK\":" + (PitR <= 0f && pitT < 0 ? 1 : 0)
+            + ",\"turn\":" + turnOn + ",\"turnN\":" + turnObjs.Count + ",\"mat\":" + matOk + ",\"crOK\":" + (CollapseR > 1e8f ? 1 : 0) + ",\"dbg\":\"" + string.Join(",", secDbg) + "\"" + ",\"secC\":" + SectorsCracked() + ",\"secB\":" + SectorsBroken() + ",\"secMask\":" + secMask + ",\"pitOK\":" + (PitR <= 0f && pitT < 0 ? 1 : 0)
             + ",\"bg\":" + Backdrop.ActiveCount() + ",\"bgN\":" + Backdrop.PartCount + ",\"bgOK\":" + (Backdrop.ColorOk(Stage) ? 1 : 0) + ",\"ghost\":" + ghost + ",\"pitPiece\":" + (pitPiece && pitPiece.activeSelf ? 1 : 0);
     }
 
@@ -520,9 +626,10 @@ public static class Arena
         mat0 = m; deforms.Clear(); floorRends.Clear(); arcObjs.Clear(); iceObjs.Clear(); turnObjs.Clear();
         var root = new GameObject("Arena");
         // 床: 崩れない中央と、最終局面で外から崩れ落ちる輪（1周を8つに分けた破片）
-        var floor = MeshKit.Obj("Floor", root.transform, FloorMesh(DipR, KeepR, 0, Mathf.PI * 2), m.Floor);
+        var floor = MeshKit.Obj("Floor", root.transform, FloorMesh(DipR, SecR0, 0, Mathf.PI * 2), m.Floor);
         floor.GetComponent<MeshRenderer>().receiveShadows = true; Reg(floor); floorRends.Add(floor.GetComponent<MeshRenderer>());
         BuildPit(root.transform, m);
+        BuildSectors(root.transform, m);
         pieces.Clear();
         for (int ri = 0; ri < RingR.Length - 1; ri++)
             for (int sg = 0; sg < 8; sg++)
@@ -559,10 +666,10 @@ public static class Arena
           void Band(Transform par, float r0, float r1, Material mt, bool rev, int ring) { Add(MeshKit.Obj("TurnBand", par, TurnBandMesh(r0, r1, rev), mt), ring); }
           // 内側の矢印は反時計回り（外側と逆向きの並び）
           Band(turnIn, 5.0f, 6.4f, m.TurnBand, true, -1); Band(turnIn, 7.4f, 8.6f, m.TurnBand, true, -1);
-          Band(turnRoot, 13.0f, 14.6f, m.TurnBand, false, 1); Band(turnRoot, 19.0f, 20.6f, m.TurnBand, false, 3);
+          Band(turnRoot, 13.0f, 14.6f, m.TurnBand, false, 0); Band(turnRoot, 19.0f, 20.6f, m.TurnBand, false, 2);
           // 内と外の境目（ここをまたぐと逆向きに引っぱられる）: 動かない橙の線（輪 0 の上）
-          Add(MeshKit.Obj("TurnSplit", root.transform, TurnBandMesh(TurnSplitR - 0.22f, TurnSplitR + 0.22f, false), m.TurnSplit), 0);
-          Add(MeshKit.Obj("TurnEdge", root.transform, TurnBandMesh(R - 0.75f, R - 0.05f, false), m.TurnEdge), 4);
+          Add(MeshKit.Obj("TurnSplit", root.transform, TurnBandMesh(TurnSplitR - 0.22f, TurnSplitR + 0.22f, false), m.TurnSplit), TurnSplitR > KeepR ? 0 : -1);
+          Add(MeshKit.Obj("TurnEdge", root.transform, TurnBandMesh(R - 0.75f, R - 0.05f, false), m.TurnEdge), 3);
           Add(MeshKit.Obj("TurnSpokesIn", turnIn, TurnSpokeMesh(4.4f, TurnSplitR - 0.8f), m.TurnSpoke), -1);
           for (int ri = 0; ri < RingR.Length - 1; ri++)
           {
