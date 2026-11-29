@@ -95,12 +95,12 @@ public partial class KomaBoot
     // ---------- 負担で軸が削れる（2026-11-29 本人OK）----------
     // 負担の大きい動きを繰り返すと軸（一番下）が少し削れる。1回 1〜3%。普通に遊んで折れることはなく、無茶を続けた時だけ折れる。
     // 重い型は丈夫・軽い型は削れやすい。CPU も同じ決まりで、無茶を控えるぶん×0.7
-    const float StrainScale = 0.6f;   // 全体の倍率（無茶を続けても 70 秒以降に折れる目安）
+    float StrainScale = 0.6f, StrainCpuMul = 0.7f;   // 全体の倍率（無茶を続けても 70 秒以降に折れる目安）
     const float StrainLand = 3f, StrainTurn = 1.6f, StrainSuper = 1.5f, StrainLean = 1.0f, StrainBracePerSec = 0.45f, StrainWall = 0.35f, StrainCling = 1.0f;
     void Strain(Koma k, float pct)
     {
         if (!k.alive || phase != "fight" || pct <= 0f || k.pbm2 <= 0f || k.pb2 <= 0f) return;
-        float mul = Mathf.Clamp(2.0f - k.st.mass, 0.6f, 1.4f) * (k.isPlayer && !autoPlayer ? 1f : 0.7f);
+        float mul = Mathf.Clamp(2.0f - k.st.mass, 0.6f, 1.4f) * (k.isPlayer && !autoPlayer ? 1f : StrainCpuMul);
         float amt = k.pbm2 * pct * 0.01f * mul * StrainScale;
         PartWear(k, 2, amt);
         if (amt >= k.pbm2 * 0.008f && fightT - k.strainSndT > 0.35f && k.alive) { k.strainSndT = fightT; EmitEv("strain", k, pct); }   // 削れた瞬間の小さな「ジャリッ」

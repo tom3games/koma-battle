@@ -273,9 +273,12 @@ public partial class KomaBoot : MonoBehaviour
                     var sunL = GameObject.Find("Sun"); if (sunL) sunL.GetComponent<Light>().shadows = LightShadows.Hard;
                 }
                 break;
+            case "evomax": EvoMaxRate = N(0); break;   // 検査用: 極大ゲージの上限（1秒あたり）
             case "evocap": EvoCapV = Mathf.Max(50f, N(0)); break;   // 検査用: 極大ゲージの満タンの量
             case "evogain": EvoGainMul = N(0); break;   // 検査用
-            case "evog": player.evoG = Mathf.Clamp(N(0), 0f, EvoCap); break;   // 検査用: 極大ゲージ
+            case "strainscale": StrainScale = N(0); if (nums.Length > 1) StrainCpuMul = N(1); break;   // 検査用: 軸の削れの倍率（全体, CPU）
+            case "gaugerate": GaugeTime = N(0); GaugeDealt = N(1); GaugeTaken = N(2); break;   // 検査用
+            case "evog": evoTest = true; player.evoG = Mathf.Clamp(N(0), 0f, EvoCap); break;   // 検査用: 極大ゲージ
             case "nospecial": noSpecialAuto = N(0) > 0; break;   // 検査用: 自動操作の自分は必殺を撃たない（貯まるだけ）
             case "special": touchSpecial = true; break;
             case "specialx": { var t = Nearest(player); if (phase == "fight" && player.alive) TryEvolved(player, t != null ? t.pos : player.pos + Vector3.forward); break; }   // 極大技（スマホ・検査用）
@@ -332,7 +335,7 @@ public partial class KomaBoot : MonoBehaviour
         if (practice) PracticeSetup();
     }
     // 2026-11-28 本人「必殺が簡単にたまりすぎ」: 時間 2.2→1.0/秒、当てた時 ×1.5→×0.9、当てられた時 ×1.1→×0.6
-    public float GaugeTime = 1.6f, GaugeDealt = 1.8f, GaugeTaken = 1.1f;
+    public float GaugeTime = 0.15f, GaugeDealt = 0.65f, GaugeTaken = 0.3f;   // 2026-11-29 本人「時間経過で必殺が楽にたまる・逃げててもいい」: 時間 1.6→0.3/秒、当てた時 1.8→1.2（攻めた人ほどたまる）
     // 受けるダメージの倍率 [ステージ, 型]（型 0 なし・1 速度・2 攻撃・3 重量）。typemix.mjs（3体とも CPU）で測って合わせる
     static readonly float[,] TypeTake = { { 1f, 0.45f, 1.55f, 0.85f }, { 1f, 1f, 1f, 0.75f }, { 1f, 0.8f, 1f, 1.15f } };
     static readonly float[] StageDmg = { 1.2f, 1f, 1f };   // ステージごとの与ダメの倍率（ボウルの試合が長いので上げる）
@@ -739,7 +742,7 @@ public partial class KomaBoot : MonoBehaviour
 
     // 狙いの補助（かなり甘め）: 狙った向きから 18度以内・9m以内に相手がいる時だけ、その相手の向きへ 50% 寄せる（最大およそ9度）。
     // 範囲に誰もいなければ何もしない。カメラは動かさない
-    const float AssistAngle = 18f, AssistRange = 9f, AssistRate = 0.5f;
+    const float AssistAngle = 22f, AssistRange = 10.5f, AssistRate = 0.6f;   // 2026-11-29 本人「ダッシュのアシストを少し強く」: 18→22度・9→10.5m・0.5→0.6（プレイヤーだけ）
     bool assistOn = true; public float assistMaxBend;
     Vector3 AssistDir(Koma k, Vector3 dir)
     {

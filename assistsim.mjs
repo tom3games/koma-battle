@@ -1,6 +1,6 @@
 // 狙い補助の効果を数字で見る（人の速さの bot の模型。C# の AssistDir と同じ計算）
 // bot: 相手の「0.25秒前の位置」を、±10〜20度の誤差で狙ってダッシュ。ダッシュは 19m/s・0.32秒（約6.1m）。当たり = 相手の中心が線から 1.7m 以内
-const A = 18, RANGE = 9, RATE = 0.5
+const A = +(process.env.A || 18), RANGE = +(process.env.RANGE || 9), RATE = +(process.env.RATE || 0.5)
 const rnd = (a, b) => a + Math.random() * (b - a)
 const deg = r => r * 180 / Math.PI
 function assist(dir, opp) {
