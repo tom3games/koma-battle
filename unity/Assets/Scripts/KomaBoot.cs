@@ -60,6 +60,7 @@ public partial class KomaBoot : MonoBehaviour
     {
         public int target = -1; public float retarget, react, padGoal = -1, think, braceCd;
         public Vector2 jitter; public float boardT, lastPlayerT;
+        public int spGoal = -1; public float spT;   // メビウス: 加速板の腕の入口へ向かう／腕に乗って次の板へ
     }
 
     static string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
@@ -237,6 +238,8 @@ public partial class KomaBoot : MonoBehaviour
             case "touchmode": touchMode = N(0) > 0; break;
             // 2026-11-25 本人「車のゲームみたいにマウスで視点変えたい」: 画面に固定したマウスの動きで向きと高さを変える
             case "mlock": mouseLook = N(0) > 0; break;
+            case "aimcfg": PlayerNearPick = N(0); PlayerAimMul = N(1); PlayerAimIdle = N(2); PlayerAimBonus = N(3); PlayerTakenCheck = N(4) > 0; break;   // 検査用: CPU の狙いの上乗せ（前後の比べ用）
+            case "camshot": camShotOn = nums.Length >= 6; if (camShotOn) { camShotPos = new Vector3(N(0), N(1), N(2)); camShotLook = new Vector3(N(3), N(4), N(5)); } break;   // 検査の写真用: カメラを固定（引数なしで解除）
             case "look":
                 if (N(0) != 0 || N(1) != 0) camIdleT = 0f;
                 if (mouseLook) { camYaw += N(0) * 0.0032f; camElev = Mathf.Clamp(camElev + N(1) * 0.0026f, 0.1f, 0.95f); }
@@ -318,7 +321,7 @@ public partial class KomaBoot : MonoBehaviour
         touchMove = Vector2.zero; touchAimOn = false; touchDash = false; touchSpecial = false;
         camInit = true; Arena.ResetCollapse(); boardAnnounced = false; fires.Clear(); ClearChains(); pitForced = false; suddenAt = -1f;
         if (practice) nCpu = 1;
-        { int st = practice ? 0 : PickStage(); Arena.SetStage(st); ApplyStageLook(st); BoardAt = st != 0 ? 1e9f : 40f; Emit("{\"t\":\"e\",\"k\":\"stage\",\"p\":" + st + "}"); }
+        { int st = practice ? 0 : PickStage(); Arena.SetStage(st); ApplyStageLook(st); BoardAt = st != 0 ? 1e9f : 40f; Emit("{\"t\":\"e\",\"k\":\"stage\",\"p\":" + st + ",\"name\":\"" + Arena.StageNames[st] + "\",\"desc\":\"" + Arena.StageDesc[st] + "\"}"); }
         spectating = false; deathT = -1f; pAliveLast = true; specTarget = null; endSubject = null; camClose = 0f; placeAtDeath = 0; totalK = 1 + nCpu;
         pairCd.Clear();
         int n = 1 + nCpu;
@@ -340,8 +343,8 @@ public partial class KomaBoot : MonoBehaviour
     // 2026-11-28 本人「必殺が簡単にたまりすぎ」: 時間 2.2→1.0/秒、当てた時 ×1.5→×0.9、当てられた時 ×1.1→×0.6
     public float GaugeTime = 0.15f, GaugeDealt = 0.65f, GaugeTaken = 0.3f;   // 2026-11-29 本人「時間経過で必殺が楽にたまる・逃げててもいい」: 時間 1.6→0.3/秒、当てた時 1.8→1.2（攻めた人ほどたまる）
     // 受けるダメージの倍率 [ステージ, 型]（型 0 なし・1 速度・2 攻撃・3 重量）。typemix.mjs（3体とも CPU）で測って合わせる
-    static readonly float[,] TypeTake = { { 1f, 1.2f, 0.85f, 1f }, { 1f, 1f, 0.8f, 1.05f }, { 1f, 1.6f, 0.75f, 1f } };
-    static readonly float[] StageDmg = { 1.2f, 1f, 1f };   // ステージごとの与ダメの倍率（ボウルの試合が長いので上げる）
+    static readonly float[,] TypeTake = { { 1f, 1.2f, 0.85f, 1f }, { 1f, 1f, 0.8f, 1.05f }, { 1f, 1.6f, 0.75f, 1f }, { 1f, 1f, 1f, 1f } };
+    static readonly float[] StageDmg = { 1.2f, 1f, 1f, 1.2f };   // ステージごとの与ダメの倍率（ボウルの試合が長いので上げる）
     bool rmbHold; float rmbT, evoCharge, noSpecialAutoDummy; bool noSpecialAuto;
     public float HeavyDecayK = 2.4f;   // 2026-11-28 本人「重量型が強すぎる」: 質量1.4を超えた分だけ回転が早く減る（重量型 1.65 で×2.0）
     public float TurnSudden = 70f, TurnDecayMul = 0.8f, TurnWear = 0.8f, TurnGain = 0.6f, TurnSpeedK = 0.5f;
@@ -407,8 +410,9 @@ public partial class KomaBoot : MonoBehaviour
         }
         UpdateFires(dt);
         if (phase != "end") Arena.TurnUpdate(realDt * testScale);
+        Arena.UpdateSpeedPads(Time.time, realDt);
         // 最終局面: 100秒たつか、4人の試合で50秒を過ぎて残り2人になったら外から床が崩れる
-        if (phase == "fight" && !sudden && !practice)
+        if (phase == "fight" && !sudden && !practice && !Arena.NoTimeUp)   // メビウス・アリーナは時間切れ（崩落）なし
         {
             int act = 0, alv = 0; foreach (var k in komas) if (k.root.activeSelf) { act++; if (k.alive) alv++; }
             if (fightT > (Arena.Stage == 1 ? 70f : Arena.Stage == 2 ? TurnSudden : 72f) || (act >= 4 && alv <= 2 && fightT > (Arena.Stage == 1 ? 35f : Arena.Stage == 2 ? TurnSudden * 0.5f : 50f))) { sudden = true; suddenAt = fightT; Arena.StartCollapse(); Emit("{\"t\":\"e\",\"k\":\"sudden\"}"); }
@@ -513,6 +517,7 @@ public partial class KomaBoot : MonoBehaviour
             if (k.dashCd > 0) k.dashCd -= dt;
             if (k.padCd > 0) k.padCd -= dt;
             if (k.boostCd > 0) k.boostCd -= dt;
+            for (int si = 0; si < k.spadCd.Length; si++) if (k.spadCd[si] > 0) k.spadCd[si] -= dt;
             if (k.superT > 0) k.superT -= dt;
             if (k.superCd > 0) k.superCd -= dt;
             if (k.boardT > 0) k.boardT -= dt;
@@ -522,7 +527,7 @@ public partial class KomaBoot : MonoBehaviour
             UpdateSpecial(k, dt);
             if (k.alive && phase == "fight")
             {
-                k.spin -= (0.75f * (k.bzT > 0 ? 0f : 1f) * (Arena.Stage == 1 ? 0.7f : 1f) * ShaftDecayMul(k) * (1f + HeavyDecayK * (Arena.Stage == 2 ? 0.4f : 1f) * Mathf.Max(0f, k.st.mass - 1.4f)) * (Arena.Stage == 2 ? Mathf.Min(k.st.decay, 0.9f) : k.st.decay) * (Arena.Stage == 2 ? TurnDecayMul * ((k.left == (Arena.TurnDirAt(new Vector2(k.pos.x, k.pos.z).magnitude) < 0f)) ? TurnSameDecay : TurnReverseDecay) : 1f)) * dt;   // ターンテーブル: 床と同じ向き（右回り）は減りが少し遅く、逆向き（左回り）は少し速い
+                k.spin -= (0.75f * (k.bzT > 0 ? 0f : 1f) * (Arena.Stage == 1 ? 0.7f : Arena.Stage == 3 ? M3Decay : 1f) * ShaftDecayMul(k) * (1f + HeavyDecayK * (Arena.Stage == 2 ? 0.4f : 1f) * Mathf.Max(0f, k.st.mass - 1.4f)) * (Arena.Stage == 2 ? Mathf.Min(k.st.decay, 0.9f) : k.st.decay) * (Arena.Stage == 2 ? TurnDecayMul * ((k.left == (Arena.TurnDirAt(new Vector2(k.pos.x, k.pos.z).magnitude) < 0f)) ? TurnSameDecay : TurnReverseDecay) : 1f)) * dt;   // ターンテーブル: 床と同じ向き（右回り）は減りが少し遅く、逆向き（左回り）は少し速い
                 if (Arena.Stage == 2 && k.grounded) k.spin -= TurnWear * Mathf.Max(0f, k.st.grip - 0.7f) * Mathf.Clamp01(new Vector2(k.pos.x, k.pos.z).magnitude / Arena.R) * dt;   // 回る床の摩擦: グリップの高い（重い）足ほど、外側で回転が削れる
                 if (Arena.Stage == 2 && k.alive) k.spin = Mathf.Min(k.spinMax, k.spin + TurnGain * Mathf.Max(0f, k.st.speed - 0.9f) * dt);   // 回る床の勢いをもらう: 速く動くコマほど回転が戻る
                 if (k.braceT > 0) k.braceT -= dt;
@@ -653,6 +658,9 @@ public partial class KomaBoot : MonoBehaviour
         return n != null ? n.pos : Vector3.zero;
     }
 
+    public float SpadUse = 0.12f, M3CpuMargin = 5f, M3Decay = 1.3f, M3LaunchV = 4f;   // M3LaunchV: 縁で外向きにこの速さ（m/秒）を超えると飛び出す。 M3Decay: 時間切れが無いので回転の自然な減りを少し上げる   // メビウス: CPU が加速板を使う割合（狙い直しごと）・縁から離れていたい距離
+    public bool PlayerTakenCheck = true;
+    public float PlayerNearPick = 0.3f, PlayerAimMul = 0.7f, PlayerAimIdle = 12f, PlayerAimBonus = 4f;   // 前（11/28）: 0.2・0.5・8秒・6
     // CPU の頭（自分の自動操作にも使う）
     void Think(Koma k, float dt, out Vector2 move, out bool dash, out bool special)
     {
@@ -664,17 +672,26 @@ public partial class KomaBoot : MonoBehaviour
         {
             b.retarget = 1.5f + (float)rng.NextDouble() * 1.5f;
             // 近くて回転の少ない相手をねらう
-            float best = 1e9f; b.target = -1; bool nearPick = rng.NextDouble() < 0.2;
+            float best = 1e9f; b.target = -1; bool nearPick = rng.NextDouble() < PlayerNearPick;
+            // 2026-11-30 本人「CPU がこっち狙いすぎ」: プレイヤーをすでに別の CPU が狙っていれば、上乗せは掛けない（全員で群がらない）。上乗せも弱める
+            bool playerTaken = false;
+            if (PlayerTakenCheck) foreach (var o in komas) if (o != k && !o.isPlayer && o.alive && o.root.activeSelf && brains[o.idx] != null && brains[o.idx].target >= 0 && komas[brains[o.idx].target].isPlayer) playerTaken = true;
             foreach (var o in komas)
             {
                 if (o == k || !o.alive || !o.root.activeSelf) continue;
                 float sc = (o.pos - k.pos).magnitude + o.SpinRatio * 6f + (float)rng.NextDouble() * 3f;
-                // 2026-11-28 本人「コンピューター同士でばっかり戦ってる」: プレイヤーが生きている間は狙いの重みを2倍に（距離を半分に見る）、しばらく当たっていなければさらに寄る。たまに（2割）は近い相手を普通に選ぶ
-                if (o.isPlayer && !nearPick) { sc *= 0.5f; if (fightT - b.lastPlayerT > 8f) sc -= 6f; }
+                // 2026-11-28 本人「コンピューター同士でばっかり戦ってる」: プレイヤーへの狙いに上乗せ。たまに（PlayerNearPick）は近い相手を普通に選ぶ
+                if (o.isPlayer && !nearPick && !playerTaken) { sc *= PlayerAimMul; if (fightT - b.lastPlayerT > PlayerAimIdle) sc -= PlayerAimBonus; }
                 if (sc < best) { best = sc; b.target = o.idx; }
             }
             b.boardT = Arena.BoardOn && !Arena.Collapsing && rng.NextDouble() < 0.15 ? 1.5f + (float)rng.NextDouble() * 1.5f : 0f;
             b.padGoal = Arena.Stage == 0 && rng.NextDouble() < 0.12 ? rng.Next(Arena.Pads.Length + Arena.Mounds.Length) : -1;
+            // メビウス: たまに（SpadUse）近い方の腕の入口（1枚目の手前）へ回り込み、板を順に踏んで内へ入る
+            if (Arena.Stage == 3 && b.spT <= 0 && rng.NextDouble() < SpadUse)
+            {
+                int arm = (new Vector2(k.pos.x, k.pos.z) - Arena.SpadPos[0]).sqrMagnitude < (new Vector2(k.pos.x, k.pos.z) - Arena.SpadPos[Arena.SpadPerArm]).sqrMagnitude ? 0 : 1;
+                b.spGoal = arm * Arena.SpadPerArm; b.spT = 4f;
+            }
             b.jitter = new Vector2((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f) * 2f;
         }
         if (b.target < 0) return;
@@ -693,9 +710,26 @@ public partial class KomaBoot : MonoBehaviour
             want = (p - new Vector2(k.pos.x, k.pos.z)).normalized;
             if ((p - new Vector2(k.pos.x, k.pos.z)).magnitude < 0.6f) b.padGoal = -1;
         }
+        // メビウス: 加速板の入口へ向かう → 乗ったら次の板へ（腕の最後まで）
+        if (Arena.Stage == 3 && b.spGoal >= 0 && !riding)
+        {
+            b.spT -= dt;
+            int cur = Arena.SpeedPadAt(k.pos.x, k.pos.z);
+            int armEnd = (b.spGoal / Arena.SpadPerArm + 1) * Arena.SpadPerArm;
+            if (cur == b.spGoal) b.spGoal = cur + 1 < armEnd ? cur + 1 : -1;
+            if (b.spGoal >= 0 && b.spT > 0)
+            {
+                // 1枚目は手前（矢印の逆側 2.5m）から入る。2枚目からは板の中心へ
+                bool first = b.spGoal % Arena.SpadPerArm == 0;
+                Vector2 tg = Arena.SpadPos[b.spGoal] - (first && (new Vector2(k.pos.x, k.pos.z) - Arena.SpadPos[b.spGoal]).magnitude > 2.2f ? Arena.SpadDir[b.spGoal] * 2.5f : Vector2.zero);
+                want = (tg - new Vector2(k.pos.x, k.pos.z)).normalized;
+                if (dist < 3.5f) b.spGoal = -1;   // 相手が目の前なら戦う
+            }
+            else b.spGoal = -1;
+        }
         // 端に寄りすぎたら内へ
         float r = new Vector2(k.pos.x, k.pos.z).magnitude;
-        float lim = Mathf.Min(Arena.R, Arena.SafeR) - (Arena.Stage == 2 ? 8.5f : Arena.Stage == 1 ? 6f : 3.5f);
+        float lim = Mathf.Min(Arena.RNow, Arena.SafeR) - (Arena.Stage == 2 ? 8.5f : Arena.Stage == 1 ? 6f : Arena.Stage == 3 ? M3CpuMargin : 3.5f);
         if (!riding && r > lim) want += -new Vector2(k.pos.x, k.pos.z).normalized * (r - lim) * 1.2f;
         // 丘: 頂上（中央）を取りに行く。外周に寄ったら上へ戻る
         if (Arena.Stage == 1 && !riding && dist > 3f) { float rr2 = new Vector2(k.pos.x, k.pos.z).magnitude; if (rr2 > 5f) want += -new Vector2(k.pos.x, k.pos.z).normalized * Mathf.Clamp01((rr2 - 5f) / 10f) * 0.9f; }
@@ -722,7 +756,7 @@ public partial class KomaBoot : MonoBehaviour
         if (SpecialReady(k) && b.think <= 0 && CpuWantsSpecial(k, dist)) { special = true; }
         // 縁の近くで当てられそうなら踏ん張る
         b.braceCd -= dt;
-        if (k.grounded && b.braceCd <= 0 && k.braceT <= 0 && dist < 5f && new Vector2(k.pos.x, k.pos.z).magnitude > Arena.R - 6f && Vector3.Dot(new Vector3(t.vel.x, 0, t.vel.z), (k.pos - t.pos).normalized) > 5f) { k.braceT = 0.7f; b.braceCd = 2.5f; }
+        if (k.grounded && b.braceCd <= 0 && k.braceT <= 0 && dist < 5f && new Vector2(k.pos.x, k.pos.z).magnitude > Arena.RNow - 6f && Vector3.Dot(new Vector3(t.vel.x, 0, t.vel.z), (k.pos - t.pos).normalized) > 5f) { k.braceT = 0.7f; b.braceCd = 2.5f; }
         if (k.sp == 7 && SpecialReady(k) && IsFalling(k) && NearestWithin(k, RecoverRange) != null) special = true;   // 落ちそうな時は鎖で戻る
         if (b.think <= 0) b.think = 0.3f;
     }
@@ -1168,6 +1202,21 @@ public partial class KomaBoot : MonoBehaviour
                 k.boardT = 0.8f;
                 k.spin = Mathf.Min(k.spinMax, k.spin + k.spinMax * 0.01f * dt);
             }
+            // メビウス・アリーナの加速板: 踏むと矢印の向きに速さを足す（回転は増やさない）。同じ板は SpadCd 秒は効かない
+            if (k.alive && phase == "fight" && Arena.Stage == 3)
+            {
+                int si = Arena.SpeedPadAt(p.x, p.z);
+                if (si >= 0 && k.spadCd[si] <= 0f)
+                {
+                    Vector2 f = Arena.SpadDir[si], vh = new Vector2(v.x, v.z);
+                    float va = Vector2.Dot(vh, f), want = Mathf.Min(Arena.SpadCap * Mathf.Lerp(1f, k.st.speed, 0.3f), Mathf.Max(va, 0f) + Arena.SpadAdd);
+                    if (want > va) vh += f * (want - va);
+                    v.x = vh.x; v.z = vh.y;
+                    k.spadCd[si] = Arena.SpadCd; k.boostCd = Mathf.Max(k.boostCd, 0.85f);
+                    Arena.FlashPad(si); k.spadHits++;
+                    EmitEv("spad", k, si);
+                }
+            }
             float maxS = 9.5f * k.st.speed * BzSpeed(k) * (k.superT > 0 ? 2.3f : (k.isPlayer && sprint ? 1.35f : 1f)) * (k.frostT > 0 ? FrostSlow : 1f) * (k.anchorT > 0 ? 0.4f : 1f) * (k.chainTo != null ? 1.7f : 1f) * (k.Bracing ? 0.5f : 1f), hs = Mathf.Sqrt(v.x * v.x + v.z * v.z);
             if (hs > maxS && k.dashT <= 0 && k.boostCd < 0.35f && k.boardT <= 0)
             {
@@ -1212,7 +1261,10 @@ public partial class KomaBoot : MonoBehaviour
         float h0 = Arena.H(p.x, p.z);
         float h = Arena.H(np.x, np.z);
         // 場外ギリギリの踏ん張り: 足場の上から奈落へ出る瞬間、低い所なら縁に引っかかる
-        if (h0 > -100 && h < -100 && k.alive && phase == "fight" && k.specialPhase == 0 && k.clingCd <= 0 && p.y < h0 + 2.2f)
+        // メビウス・アリーナ: 急坂を外へ M3LaunchV 以上の速さで登りきると、縁に引っかからず勢いで飛び出す（ゆっくりなら今まで通り引っかかって粘れる）
+        bool m3Launch = Arena.Stage == 3 && h0 > -100 && h < -100 && Vector2.Dot(new Vector2(v.x, v.z), new Vector2(p.x, p.z).normalized) > M3LaunchV;
+        if (m3Launch && k.grounded) { k.grounded = false; if (v.y < 0) v.y = 0; }
+        if (h0 > -100 && h < -100 && k.alive && phase == "fight" && k.specialPhase == 0 && k.clingCd <= 0 && p.y < h0 + 2.2f && !m3Launch)
         {
             Vector3 outD = new Vector3(np.x - p.x, 0, np.z - p.z);
             if (outD.sqrMagnitude < 1e-6f) outD = new Vector3(p.x, 0, p.z);
@@ -1351,7 +1403,7 @@ public partial class KomaBoot : MonoBehaviour
             if (k.specialPhase == 0 && k.dashT > 0 && impactV > 10f) k.dashT = 0.15f;
         }
 
-        if (k.alive && (np.y < -5f || (new Vector2(np.x, np.z).magnitude > Arena.Edge + 0.4f && np.y < Arena.Bowl(Arena.R)))) KO(k, (Arena.PitOpen && new Vector2(np.x, np.z).magnitude < Arena.PitR + 0.6f) || (Arena.SectorsBroken() > 0 && new Vector2(np.x, np.z).magnitude < Arena.KeepR + 0.6f) ? "pit" : "out");   // 割れた区画に落ちたら「穴に落ちた」
+        if (k.alive && (np.y < -5f || (new Vector2(np.x, np.z).magnitude > Arena.Edge + 0.4f && np.y < Arena.Bowl(Arena.R)) || (Arena.Stage == 3 && new Vector2(np.x, np.z).magnitude > Arena.R3 + 0.6f && np.y < Arena.Bowl(Arena.R3) - 0.8f))) KO(k, (Arena.PitOpen && new Vector2(np.x, np.z).magnitude < Arena.PitR + 0.6f) || (Arena.SectorsBroken() > 0 && new Vector2(np.x, np.z).magnitude < Arena.KeepR + 0.6f) ? "pit" : "out");   // 割れた区画に落ちたら「穴に落ちた」
         if (np.y < -40f) { np.y = -40f; v = Vector3.zero; }
         k.pos = np; k.vel = v;
         if (k.rescueSet) { k.pos = k.rescue; k.vel = Vector3.zero; k.grounded = false; k.rescueSet = false; }
@@ -1502,7 +1554,7 @@ public partial class KomaBoot : MonoBehaviour
         dmg *= HitScale * Mathf.Clamp(1.4f - 0.4f * to.st.speed, 0.7f, 1.15f) * (Arena.Stage == 2 ? 1f : Mathf.Pow(Mathf.Max(0.6f, from.st.atk), Arena.Stage == 1 ? -0.9f : -0.5f));   // 攻撃型の与ダメを少し抑える（ターンテーブルは別式）   // 2026-11-29 速度型が受けるダメージを少し減らす（速いコマは当たりをいなす）。重い・遅いコマはわずかに増える
         if (Arena.Stage == 2) dmg *= Mathf.Clamp(1.9f - TurnSpeedK * to.st.speed, 0.5f, 1.4f) * Mathf.Pow(Mathf.Max(0.5f, from.st.atk), -1.1f) * 0.85f;   // ターンテーブル: 速く動き回れるコマは回る床の上で衝撃をいなす（受けるダメージが減る）。遅いコマは受けが増える
         if (to.shieldT > 0) dmg *= 0.2f; if (to.anchorT > 0) dmg *= 0.35f; if (to.specialPhase == 30) dmg *= 0.4f; if (to.chainTo != null) dmg *= 0.5f;
-        dmg *= TypeTake[Mathf.Clamp(Arena.Stage, 0, 2), to.tclass] * StageDmg[Mathf.Clamp(Arena.Stage, 0, 2)];   // 型ごとの受けるダメージの補正（CPU 同士で測って合わせる）
+        dmg *= TypeTake[Mathf.Clamp(Arena.Stage, 0, 3), to.tclass] * StageDmg[Mathf.Clamp(Arena.Stage, 0, 3)];   // 型ごとの受けるダメージの補正（CPU 同士で測って合わせる）
         dmg *= BzAtk(from, 1f);
         if (from.pas == 10 && from.alive)   // 反撃の牙: 弾かれた直後0.5秒以内に当て返すと2倍（同時の衝突では働かない）
         {
@@ -1840,13 +1892,14 @@ public partial class KomaBoot : MonoBehaviour
     void ApplyStageLook(int st)
     {
         Backdrop.SetStage(st);
-        bool hill = st == 1, turn = st == 2;
-        if (sunL != null) { sunL.color = hill ? new Color(1f, 0.78f, 0.5f) : turn ? new Color(0.85f, 0.95f, 1f) : new Color(1f, 0.96f, 0.9f); sunL.intensity = hill ? 1.5f : 1.35f; sunL.transform.rotation = Quaternion.Euler(hill ? 38f : 72f, hill ? 55f : -25f, 0); }
-        RenderSettings.ambientSkyColor = hill ? new Color(0.36f, 0.3f, 0.25f) : turn ? new Color(0.24f, 0.32f, 0.42f) : new Color(0.27f, 0.29f, 0.34f);
-        RenderSettings.ambientEquatorColor = hill ? new Color(0.24f, 0.18f, 0.13f) : turn ? new Color(0.13f, 0.18f, 0.26f) : new Color(0.17f, 0.17f, 0.19f);
-        RenderSettings.fogColor = hill ? new Color(0.2f, 0.12f, 0.08f) : turn ? new Color(0.03f, 0.07f, 0.12f) : new Color(0.04f, 0.045f, 0.06f);
-        if (cam != null) cam.backgroundColor = hill ? new Color(0.14f, 0.08f, 0.06f) : turn ? new Color(0.02f, 0.05f, 0.09f) : new Color(0.03f, 0.035f, 0.045f);
+        bool hill = st == 1, turn = st == 2, mob = st == 3;
+        if (sunL != null) { sunL.color = hill ? new Color(1f, 0.78f, 0.5f) : turn ? new Color(0.85f, 0.95f, 1f) : mob ? new Color(0.97f, 0.98f, 1f) : new Color(1f, 0.96f, 0.9f); sunL.intensity = hill ? 1.5f : mob ? 1.0f : 1.35f; sunL.transform.rotation = Quaternion.Euler(hill ? 38f : mob ? 62f : 72f, hill ? 55f : -25f, 0); }
+        RenderSettings.ambientSkyColor = hill ? new Color(0.36f, 0.3f, 0.25f) : turn ? new Color(0.24f, 0.32f, 0.42f) : mob ? new Color(0.34f, 0.36f, 0.4f) : new Color(0.27f, 0.29f, 0.34f);
+        RenderSettings.ambientEquatorColor = hill ? new Color(0.24f, 0.18f, 0.13f) : turn ? new Color(0.13f, 0.18f, 0.26f) : mob ? new Color(0.22f, 0.23f, 0.26f) : new Color(0.17f, 0.17f, 0.19f);
+        RenderSettings.fogColor = hill ? new Color(0.2f, 0.12f, 0.08f) : turn ? new Color(0.03f, 0.07f, 0.12f) : mob ? new Color(0.07f, 0.075f, 0.085f) : new Color(0.04f, 0.045f, 0.06f);
+        if (cam != null) cam.backgroundColor = hill ? new Color(0.14f, 0.08f, 0.06f) : turn ? new Color(0.02f, 0.05f, 0.09f) : mob ? new Color(0.06f, 0.065f, 0.075f) : new Color(0.03f, 0.035f, 0.045f);
     }
+    bool camShotOn; Vector3 camShotPos, camShotLook;
     float camIdleT; public float RecenterHalf = 1.0f; const float RecenterIdle = 0.6f, RecenterR = 0.68f;
     Vector3 camVel, camLook;
     float camYaw, camElev = 0.43f, fovKick, camFov = 60f; bool camInit, mouseLook, sprint; float touchLookT;
@@ -1933,7 +1986,7 @@ public partial class KomaBoot : MonoBehaviour
         {
             float rp = new Vector2(p.x, p.z).magnitude;
             bool followNow = phase == "fight" && !mouseLook && hv.magnitude > 2.5f && touchLookT <= 0 && !touchAimOn;
-            if (phase == "fight" && camIdleT > RecenterIdle && rp >= Arena.R * RecenterR && !touchAimOn && !followNow && player.specialPhase == 0 && !snap && subj == player)
+            if (phase == "fight" && camIdleT > RecenterIdle && rp >= Arena.RNow * RecenterR && !touchAimOn && !followNow && player.specialPhase == 0 && !snap && subj == player)
             {
                 float wantC = Mathf.Atan2(-p.x, -p.z);
                 float dC = Mathf.DeltaAngle(camYaw * Mathf.Rad2Deg, wantC * Mathf.Rad2Deg) * Mathf.Deg2Rad;
@@ -1947,9 +2000,10 @@ public partial class KomaBoot : MonoBehaviour
         Vector3 want3 = new Vector3(p.x, baseY, p.z) + (-fwd * Mathf.Cos(camElev) + Vector3.up * Mathf.Sin(camElev)) * camD * portrait;
         // 2026-11-28 本人の写真「外周で、床が台に乗った土手に見えて、外側の分厚い壁がむき出し」: 外周で中央を向くとカメラが縁の外へ出て、壁を外から見ていた。
         // カメラは縁の上（縁の内側の高さ）より外へ出さず、縁より高くして、壁越しに中を見下ろす
-        { float rc = new Vector2(want3.x, want3.z).magnitude, rl = Arena.Edge - 0.4f;
+        { float rc = new Vector2(want3.x, want3.z).magnitude, rl = Arena.Stage == 3 ? Arena.R3 + 1.2f : Arena.Edge - 0.4f;
           if (rc > rl) { want3.x *= rl / rc; want3.z *= rl / rc; }
-          if (rc > Arena.R - 3f) want3.y = Mathf.Max(want3.y, Arena.Bowl(Arena.R) + (Arena.Stage == 1 ? 0.9f : Arena.LipH) + 1.6f); }
+          if (Arena.Stage == 3) { if (rc > Arena.R3 - 3f) want3.y = Mathf.Max(want3.y, Arena.Bowl(Arena.R3) + 1.6f); }
+          else if (rc > Arena.R - 3f) want3.y = Mathf.Max(want3.y, Arena.Bowl(Arena.R) + (Arena.Stage == 1 ? 0.9f : Arena.LipH) + 1.6f); }
         float fh = Arena.H(want3.x, want3.z);
         if (fh > -100 && want3.y < fh + 1.4f) want3.y = fh + 1.4f;
         camRig.position = snap ? want3 : Vector3.SmoothDamp(camRig.position, want3, ref camVel, 0.12f, 200f, realDt);
@@ -1961,8 +2015,9 @@ public partial class KomaBoot : MonoBehaviour
             off = Random.insideUnitSphere * shake * 0.2f;
             shake = Mathf.Max(0, shake - realDt * 2.2f);
         }
+        if (camShotOn) { camRig.position = camShotPos; camLook = camShotLook; off = Vector3.zero; }   // 検査の写真用（camshot）
         cam.transform.localPosition = off;
-        cam.transform.rotation = Quaternion.LookRotation(camLook - camRig.position);
+        cam.transform.rotation = Quaternion.LookRotation(camLook - camRig.position + (camShotOn ? new Vector3(0, 0, 0.001f) : Vector3.zero));
         float fovWant = (cam.aspect < 1.2f ? 66f : 60f) + Mathf.Clamp01((hv.magnitude - 10f) / 15f) * 8f;
         camFov = Mathf.Lerp(camFov, fovWant, 1 - Mathf.Exp(-6f * realDt));
         cam.fieldOfView = camFov - fovKick;
@@ -2022,7 +2077,7 @@ public partial class KomaBoot : MonoBehaviour
               .Append(",\"vx\":").Append(F(k.vel.x)).Append(",\"vz\":").Append(F(k.vel.z)).Append(",\"yaw\":").Append(F(camYaw)).Append(",\"air\":").Append(k.grounded ? 0 : 1).Append(",\"h\":").Append(F(k.pos.y)).Append(",\"gh\":").Append(F(Arena.H(k.pos.x, k.pos.z))).Append(",\"wx\":").Append(F(k.pos.x)).Append(",\"wz\":").Append(F(k.pos.z)).Append(",\"r\":").Append(F(new Vector2(k.pos.x, k.pos.z).magnitude))
               .Append(",\"ps\":").Append(k.pas).Append(",\"wg\":").Append(k.WingsOn ? 1 : 0).Append(",\"rg\":").Append(k.rage ? 1 : 0).Append(",\"sn\":").Append(k.stampN).Append(",\"lf\":").Append(k.left ? 1 : 0)
               .Append(",\"p\":[").Append(k.top).Append(',').Append(k.core).Append(',').Append(k.leg).Append("]")
-              .Append(",\"why\":\"").Append(k.koWhy).Append("\"");
+              .Append(",\"why\":\"").Append(k.koWhy).Append("\"").Append(",\"tg\":").Append(brains[k.idx] != null ? brains[k.idx].target : -1).Append(",\"spd\":").Append(k.spadHits).Append(",\"vy\":").Append(F(k.vel.y));
             if (debugState && k.idx == 0) sb.Append(",\"fx\":[").Append(cSpark).Append(',').Append(cDust).Append(',').Append(cFleck).Append(',').Append(cWave).Append(',').Append(cFire).Append(',').Append(cPulse).Append(',').Append(sparks.particleCount).Append(',').Append(dust.particleCount).Append(',').Append(fireP.particleCount).Append(',').Append(ActiveWaves()).Append(',').Append(chains.Count).Append(',').Append(ActiveRings()).Append("]");
             if (debugState) sb.Append(",\"dg\":[").Append(F(k.dashStop)).Append(',').Append(F(k.dashGuardT)).Append(',').Append(F(k.dashBrakeT)).Append("]");
             if (debugState) sb.Append(",\"wh\":").Append(F(Arena.WallH(k.pos.x, k.pos.z))).Append(",\"cc\":").Append(F(k.clingCd)).Append(",\"wy\":").Append(F(k.pos.y)).Append(",\"tl\":").Append(F(k.TiltDeg)).Append(",\"L\":[").Append(F(k.lossHit)).Append(',').Append(F(k.lossWall)).Append(',').Append(F(k.lossDash)).Append(',').Append(F(k.spinMax)).Append("]");

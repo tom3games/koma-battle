@@ -41,7 +41,21 @@ public static class Arena
     // 2026-11-28 ステージを2つに（ランダム）: Stage 0 = すり鉢（今まで）／ Stage 1 = 王様の丘（中央が盛り上がり、何もしないと外へ転がる）。
     // 床の高さは Bowl() 1か所から出るので、ステージを切り替えたら床の形（頂点の高さ）を作り直す（SetStage）。ステージは配列で持つ（将来の選択に備える）
     public static int Stage;
-    public static readonly string[] StageNames = { "アビス・ボウル", "キングス・ヒル", "ターンテーブル" };
+    // 2026-11-30 本人「4つ目のステージ。縁は深く急角度、落下防止の壁なし。時間切れなし。外から内へ渦を描く加速板」。名前は本人が「メビウス・アリーナ」に決定（変える時はここ1か所）
+    public const string MobiusName = "メビウス・アリーナ";
+    public static readonly string[] StageNames = { "アビス・ボウル", "キングス・ヒル", "ターンテーブル", MobiusName };
+    // ステージの説明（評価の言葉・秒数を書かない。起きることを書く）
+    public static readonly string[] StageDesc = {
+        "すり鉢の中で当て合う。終盤は外から床が落ち、内側の床にヒビ",
+        "中央が盛り上がった丘・縁に切れ目と氷の帯。終盤は外から床が落ちる",
+        "床が回る・内と外で向きが逆・縁に壁なし。終盤は外から床が落ちる",
+        "縁に壁なし・外ほど急な坂・床は崩れない。光る矢印の板を踏むと矢印の向きへ加速" };   // 「。」で改行して出す
+    // メビウス・アリーナ（Stage 3）: 半径はボウルの 0.8 倍。真ん中は広くゆるやか、外の3割で一気に立ち上がる。縁の外は場外
+    public const float R3 = 18f, M3In = 1.0f, M3Wall = 3.7f, M3WallFrom = 0.7f;
+    public static float RNow => Stage == 3 ? R3 : R;          // 今のステージの床の半径（CPU の端の判定・カメラ用）
+    public static bool NoLip => Stage == 2 || Stage == 3;    // 縁の壁・見えない柵が無いステージ
+    public static bool NoTimeUp => Stage == 3;                // 時間切れ（崩落・ヒビ・加速の帯）が無いステージ
+    const float HideY3 = -12f;                                // メビウスで床の外の頂点を沈める高さ（縁の下へ切り立つ壁になる）
     public const float HillTop = 5.2f, HillTopR = 4.2f;
     static readonly float[] GapDeg1 = { 0, 45, 90, 135, 180, 225, 270, 315 };   // 丘は切れ目が多い（場外が起きやすい）
     public static float[] CurGaps => Stage == 1 ? GapDeg1 : GapDeg;
@@ -61,6 +75,12 @@ public static class Arena
     }
     public static float Bowl(float r)
     {
+        if (Stage == 3)
+        {
+            // 外の3割は sw^1.5 で一気に立ち上がる。傾きの最大は約1.14（縁で約49度。坂を滑り落ちる力の計算が 1.2 までなので超えない）
+            float tq = Mathf.Min(r, R3) / R3, sw = Mathf.Max(0f, (tq - M3WallFrom) / (1f - M3WallFrom));
+            return M3In * tq * tq + M3Wall * sw * Mathf.Sqrt(sw);
+        }
         if (Stage == 2) { float tt = r / R; return 3.2f * tt * tt; }   // ターンテーブル: ほぼ平らな円盤（縁だけ少し反る）
         if (Stage == 1)
         {
@@ -91,6 +111,7 @@ public static class Arena
     {
         float r = Mathf.Sqrt(x * x + z * z);
         if (r > Edge || r > CollapseR || r < PitR) return -1000f;
+        if (Stage == 3) return r > R3 + 0.03f ? -1000f : Bowl(r);   // メビウス: 縁の外は場外（壁なし）
         if (secMask != 0 && Stage == 0 && r >= SecR0 && r <= KeepR && (secMask & (1 << SectorAt(x, z))) != 0) return -1000f;
         if (r <= R) return Bowl(r) - (Stage == 0 ? Dip(r) : 0f);
         if (Stage == 2) return -1000f;   // ターンテーブル: 外周の壁（縁）なし。円盤の外は場外
@@ -159,7 +180,7 @@ public static class Arena
     {
         float h = H(x, z);
         float r = Mathf.Sqrt(x * x + z * z);
-        if (Stage != 2 && CollapseR >= Edge && r > R + 0.25f && r <= Edge + 0.6f && GapFactor(Mathf.Atan2(z, x)) < 0.5f) return Mathf.Max(h, Bowl(R) + LipH + 14f);
+        if (!NoLip && CollapseR >= Edge && r > R + 0.25f && r <= Edge + 0.6f && GapFactor(Mathf.Atan2(z, x)) < 0.5f) return Mathf.Max(h, Bowl(R) + LipH + 14f);
         return h;
     }
 
@@ -184,15 +205,16 @@ public static class Arena
     public static void ResetCollapse()
     {
         CollapseR = 1e9f; SafeR = 1e9f; colT = -1; nextRing = RingR.Length - 2;
-        foreach (var p in pieces) { p.go.SetActive(true); p.go.transform.localPosition = Vector3.zero; p.go.transform.localRotation = Quaternion.identity; p.falling = false; p.vel = Vector3.zero; }
+        foreach (var p in pieces) { p.go.SetActive(!(Stage == 3 && p.ring >= OuterRing3)); p.go.transform.localPosition = Vector3.zero; p.go.transform.localRotation = Quaternion.identity; p.falling = false; p.vel = Vector3.zero; }
         if (warnRing) warnRing.SetActive(false);
         BoardOn = false; if (boardObj) boardObj.SetActive(false);
-        if (baseObj) baseObj.SetActive(true);
+        if (baseObj) baseObj.SetActive(Stage != 3);
+        ResetSpeedPads();
         foreach (var tp in turnParts) tp.go.SetActive(Stage == 2);
         ResetPit();
     }
 
-    public static void StartCollapse() { if (colT < 0) { colT = 0; nextRing = RingR.Length - 2; } }
+    public static void StartCollapse() { if (NoTimeUp) return; if (colT < 0) { colT = 0; nextRing = RingR.Length - 2; } }
     public static bool Collapsing => colT >= 0;
 
     // 戻り値: この呼び出しで輪が落ち始めたら true（揺れ・音用）
@@ -258,7 +280,7 @@ public static class Arena
     public static bool PitCracking => pitT >= 0 && PitR <= 0f;
     public static bool PitOpen => PitR > 0f;
     public static float PitProgress => pitT < 0 ? 0f : Mathf.Clamp01(pitT / PitCrackSec);
-    public static void StartPit() { if (pitT < 0) { pitT = 0; pitStep = 0; } }
+    public static void StartPit() { if (NoTimeUp) return; if (pitT < 0) { pitT = 0; pitStep = 0; } }
 
     static void ResetPit()
     {
@@ -404,7 +426,7 @@ public static class Arena
     public static int SectorsBroken() { int n = 0; for (int i = 0; i < 8; i++) if (secState[i] == 2) n++; return n; }
     public static int SectorsCracked() { int n = 0; for (int i = 0; i < 8; i++) if (secState[i] >= 1) n++; return n; }
     public static void ForceCrack(int i) { if (i >= 0 && i < 8 && secState[i] == 0) { secState[i] = 1; secInteg[i] = SecInteg; secShow[i] = 0; secDark[i].SetActive(true); secGlow[i].SetActive(true); } }
-    public static void StartCrack() { if (!secOn) { secOn = true; secClock = 0; secNext = 0.5f; } }
+    public static void StartCrack() { if (NoTimeUp) return; if (!secOn) { secOn = true; secClock = 0; secNext = 0.5f; } }
 
     static void BuildSectors(Transform root, Materials m)
     {
@@ -499,7 +521,7 @@ public static class Arena
     static GameObject boardObj; static Material boardMat;
     public static bool OnBoard(float x, float z)
     {
-        if (!BoardOn || Collapsing) return false;
+        if (!BoardOn || Collapsing || NoTimeUp) return false;
         float r = Mathf.Sqrt(x * x + z * z);
         return r >= BoardR0 && r <= BoardR1 && r <= CollapseR - 0.3f;
     }
@@ -542,6 +564,135 @@ public static class Arena
         return m;
     }
 
+    // ---------- メビウス・アリーナの加速板（2026-11-30 本人「周回の板で、外側から内側に入っていくような形。メビウスの輪みたいに」） ----------
+    // 2本の渦の腕（真ん中を挟んで反対側から始まる）× 4枚。縁の近く（急坂の手前）から時計回りに内へ。矢印は次の板へ向く（周回＋少し内向き）。
+    // 踏むと矢印の向きに速さを足す（回転は増やさない）。同じコマが同じ板で再び効くのは SpadCd 秒後
+    public const int SpadArms = 2, SpadPerArm = 4;
+    public const float SpadL = 3.0f, SpadW = 2.0f, SpadAdd = 6.5f, SpadCap = 16f, SpadCd = 1.0f;
+    static readonly float[] SpadArmDeg = { 90f, 270f };
+    static readonly float[] SpadRad = { 12.2f, 10.4f, 8.6f, 6.8f };
+    const float SpadStepDeg = 45f;
+    public static readonly Vector2[] SpadPos = new Vector2[SpadArms * SpadPerArm];
+    public static readonly Vector2[] SpadDir = new Vector2[SpadArms * SpadPerArm];
+    static readonly List<GameObject> spadObjs = new List<GameObject>();
+    static readonly Material[] spadMat = new Material[SpadArms * SpadPerArm];
+    static readonly float[] spadFlash = new float[SpadArms * SpadPerArm];
+    static Material spadLineMat;
+    const int OuterRing3 = 2;   // メビウスでは床の破片の輪 2・3（半径 18.1 より外）を出さない
+    static Vector2 SpiralP(int arm, float k)   // k = 0..3 が板の位置（板と板の間はなめらかに）
+    {
+        float a = (SpadArmDeg[arm] - SpadStepDeg * k) * Mathf.Deg2Rad;
+        float r = Mathf.Lerp(SpadRad[0], SpadRad[SpadPerArm - 1], k / (SpadPerArm - 1f));
+        return new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+    }
+    static Arena()
+    {
+        for (int a = 0; a < SpadArms; a++)
+            for (int i = 0; i < SpadPerArm; i++)
+            {
+                int j = a * SpadPerArm + i;
+                SpadPos[j] = SpiralP(a, i);
+                Vector2 d = i < SpadPerArm - 1 ? SpiralP(a, i + 1) - SpadPos[j] : SpiralP(a, i + 0.5f) - SpiralP(a, i - 0.5f);
+                SpadDir[j] = d.normalized;
+            }
+    }
+    // (x,z) が載っている加速板の番号（なければ -1）
+    public static int SpeedPadAt(float x, float z)
+    {
+        if (Stage != 3) return -1;
+        for (int i = 0; i < SpadPos.Length; i++)
+        {
+            Vector2 d = new Vector2(x, z) - SpadPos[i], f = SpadDir[i];
+            float al = Vector2.Dot(d, f), sd = d.x * f.y - d.y * f.x;
+            if (Mathf.Abs(al) <= SpadL * 0.5f && Mathf.Abs(sd) <= SpadW * 0.5f) return i;
+        }
+        return -1;
+    }
+    public static void FlashPad(int i) { if (i >= 0 && i < spadFlash.Length) spadFlash[i] = 1f; }
+    static void ResetSpeedPads() { for (int i = 0; i < spadFlash.Length; i++) spadFlash[i] = 0f; }
+    public static void UpdateSpeedPads(float t, float dt)
+    {
+        if (Stage != 3) return;
+        for (int i = 0; i < spadMat.Length; i++)
+        {
+            if (!spadMat[i]) continue;
+            spadFlash[i] = Mathf.Max(0f, spadFlash[i] - dt / 0.55f);
+            float f = spadFlash[i];
+            float k = 0.55f + 0.12f * Mathf.Sin(t * 4f + i * 0.8f) + 1.5f * f * f;
+            spadMat[i].SetColor("_TintColor", new Color(0.3f, 0.82f, 1f, 1f) * k);
+            spadMat[i].mainTextureOffset = new Vector2(0f, t * 1.1f);   // 模様が矢印の向きへ流れる
+        }
+    }
+    static Mesh PadMesh(Vector2 c, Vector2 f, float l, float w, float vTiles)
+    {
+        int nl = 8, nw = 4; Vector2 sd = new Vector2(f.y, -f.x);
+        var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+        for (int i = 0; i <= nl; i++)
+            for (int j = 0; j <= nw; j++)
+            {
+                Vector2 q = c + f * (l * (i / (float)nl - 0.5f)) + sd * (w * (j / (float)nw - 0.5f));
+                v.Add(new Vector3(q.x, FloorH(q.x, q.y), q.y)); uv.Add(new Vector2(j / (float)nw, (1f - i / (float)nl) * vTiles));   // 矢印の模様は v が減る向きを指す
+            }
+        int W = nw + 1;
+        for (int i = 0; i < nl; i++)
+            for (int j = 0; j < nw; j++)
+            {
+                int a = i * W + j, b = a + 1, cc = a + W, d = cc + 1;
+                t.Add(a); t.Add(cc); t.Add(b); t.Add(b); t.Add(cc); t.Add(d);
+            }
+        return UpMesh(v, uv, t);
+    }
+    // 床に貼る板: 表が上を向くように三角形の向きをそろえる（法線が下を向いたら裏返す）
+    static Mesh UpMesh(List<Vector3> v, List<Vector2> uv, List<int> t)
+    {
+        var m = new Mesh(); m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateNormals();
+        if (m.normals[0].y < 0) { for (int i = 0; i < t.Count; i += 3) { int x = t[i + 1]; t[i + 1] = t[i + 2]; t[i + 2] = x; } m.SetTriangles(t, 0); m.RecalculateNormals(); }
+        m.RecalculateBounds(); return m;
+    }
+    static Mesh SpiralLineMesh(int arm, float w)
+    {
+        var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+        int n = 90; float k0 = -0.55f, k1 = SpadPerArm - 1 + 0.75f;
+        for (int i = 0; i <= n; i++)
+        {
+            float k = Mathf.Lerp(k0, k1, i / (float)n);
+            Vector2 p = SpiralP(arm, k), d = (SpiralP(arm, k + 0.02f) - SpiralP(arm, k - 0.02f)).normalized, sd = new Vector2(d.y, -d.x);
+            foreach (float s in new[] { -0.5f, 0.5f }) { Vector2 q = p + sd * w * s; v.Add(new Vector3(q.x, FloorH(q.x, q.y), q.y)); uv.Add(new Vector2(s + 0.5f, i / (float)n)); }
+        }
+        for (int i = 0; i < n; i++) { int a = i * 2; t.Add(a); t.Add(a + 2); t.Add(a + 1); t.Add(a + 1); t.Add(a + 2); t.Add(a + 3); }
+        return UpMesh(v, uv, t);
+    }
+    static void BuildSpeedPads(Transform root, Materials m)
+    {
+        // 渦の線（板どうしをつなぐ細い線。上から見ると2本の腕がねじれた輪のように見える）
+        spadLineMat = m.Lit(new Color(0.42f, 0.62f, 0.76f), 0.3f, 0.1f);
+        for (int a = 0; a < SpadArms; a++)
+        {
+            var ln = MeshKit.Obj("SpadLine", root, SpiralLineMesh(a, 0.32f), spadLineMat);
+            ln.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Reg(ln, 0.02f); spadObjs.Add(ln); ln.SetActive(false);
+        }
+        var backM = m.Lit(new Color(0.2f, 0.24f, 0.3f), 0.5f, 0.3f);
+        for (int i = 0; i < SpadPos.Length; i++)
+        {
+            var bk = MeshKit.Obj("SpadBase", root, PadMesh(SpadPos[i], SpadDir[i], SpadL + 0.3f, SpadW + 0.3f, 1f), backM);
+            bk.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; bk.GetComponent<MeshRenderer>().receiveShadows = true;
+            Reg(bk, 0.035f); spadObjs.Add(bk); bk.SetActive(false);
+            spadMat[i] = m.AddGlow(new Color(0.3f, 0.82f, 1f, 1f), m.Chevron);
+            var gl = MeshKit.Obj("SpadGlow", root, PadMesh(SpadPos[i], SpadDir[i], SpadL, SpadW, 2.5f), spadMat[i]);
+            gl.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Reg(gl, 0.06f); spadObjs.Add(gl); gl.SetActive(false);
+        }
+    }
+    // メビウスだけの出し分け: 外の床の破片と土台を隠す（縁の外は暗い奈落）
+    static void ApplyStage3Parts()
+    {
+        if (Collapsing) return;
+        foreach (var p in pieces) if (!p.falling) p.go.SetActive(!(Stage == 3 && p.ring >= OuterRing3));
+        if (baseObj) baseObj.SetActive(Stage != 3);
+    }
+    static Material FloorMatFor(int st) => st == 1 ? mat0.Floor2 : st == 2 ? mat0.Floor3 : st == 3 ? mat0.Floor4 : mat0.Floor;
+
     // ---------- 見た目 ----------
     // 床の形を作り直す物の一覧（頂点の高さを今のステージの FloorH に合わせて更新する）
     class Deform { public Mesh mesh; public float off; public GameObject go; }
@@ -567,14 +718,16 @@ public static class Arena
         foreach (var d in deforms)
         {
             var v = d.mesh.vertices;
-            for (int i = 0; i < v.Length; i++) if (v[i].y > -3.3f) { float h = FloorH(v[i].x * 0.99999f, v[i].z * 0.99999f); if (st == 2 && v[i].x * v[i].x + v[i].z * v[i].z > (R + 0.05f) * (R + 0.05f)) h = -3.2f - d.off; v[i].y = (h < -100 ? v[i].y : h) + d.off; }
+            for (int i = 0; i < v.Length; i++) if (v[i].y > -3.3f) { float h = FloorH(v[i].x * 0.99999f, v[i].z * 0.99999f); if (st == 2 && v[i].x * v[i].x + v[i].z * v[i].z > (R + 0.05f) * (R + 0.05f)) h = -3.2f - d.off; if (st == 3 && v[i].x * v[i].x + v[i].z * v[i].z > (R3 + 0.03f) * (R3 + 0.03f)) h = HideY3 - d.off; v[i].y = (h < -100 ? v[i].y : h) + d.off; }
             d.mesh.vertices = v; d.mesh.RecalculateNormals(); d.mesh.RecalculateBounds();
         }
-        foreach (var r in floorRends) r.sharedMaterial = st == 1 ? mat0.Floor2 : st == 2 ? mat0.Floor3 : mat0.Floor;
+        foreach (var r in floorRends) r.sharedMaterial = FloorMatFor(st);
         foreach (var g in turnObjs) g.SetActive(st == 2);
         TurnAngle = 0f; if (turnRoot) turnRoot.localRotation = Quaternion.identity; if (turnIn) turnIn.localRotation = Quaternion.identity;
         foreach (var g in arcObjs) g.SetActive(st == 0);
         foreach (var g in iceObjs) g.SetActive(st == 1);
+        foreach (var g in spadObjs) g.SetActive(st == 3);
+        ApplyStage3Parts();
         if (pitWall) pitWall.SetActive(false);
         CollapseR = cr0; PitR = pr0; secMask = sm0;
     }
@@ -587,7 +740,7 @@ public static class Arena
         int bad = 0; verts = 0;
         foreach (var d in deforms)
         {
-            if (!d.go.activeInHierarchy && !pieces.Exists(pc => pc.go == d.go)) continue;   // 出ていない物（今のステージ用でない物）は見ない
+            if (!d.go.activeInHierarchy && !pieces.Exists(pc => pc.go == d.go && !(Stage == 3 && pc.ring >= OuterRing3))) continue;   // 出ていない物（今のステージ用でない物）は見ない
             var v = d.mesh.vertices;
             for (int i = 0; i < v.Length; i++)
             {
@@ -595,6 +748,7 @@ public static class Arena
                 float rr2 = v[i].x * v[i].x + v[i].z * v[i].z;
                 float want;
                 if (Stage == 2 && rr2 > (R + 0.05f) * (R + 0.05f)) want = -3.2f;
+                else if (Stage == 3 && rr2 > (R3 + 0.03f) * (R3 + 0.03f)) want = HideY3;
                 else { float h = FloorH(v[i].x * 0.99999f, v[i].z * 0.99999f); if (h < -100) continue; want = h + d.off; }
                 verts++;
                 if (Mathf.Abs(v[i].y - want) > 0.03f) { bad++; if (bad >= stopAt) return bad; }
@@ -614,16 +768,19 @@ public static class Arena
         foreach (var g in arcObjs) if (g.activeSelf) arcOn++;
         foreach (var g in iceObjs) if (g.activeSelf) iceOn++;
         foreach (var g in turnObjs) if (g.activeSelf) turnOn++;
-        string matOk = "1"; foreach (var r in floorRends) { var want = Stage == 1 ? mat0.Floor2 : Stage == 2 ? mat0.Floor3 : mat0.Floor; if (r.sharedMaterial != want) matOk = "0"; }
+        string matOk = "1"; foreach (var r in floorRends) { var want = FloorMatFor(Stage); if (r.sharedMaterial != want) matOk = "0"; }
+        int spOn = 0; foreach (var g in spadObjs) if (g.activeSelf) spOn++;
+        int pWant = 0; foreach (var p in pieces) if (!(Stage == 3 && p.ring >= OuterRing3)) pWant++;
         return "\"stage\":" + Stage + ",\"built\":" + builtStage + ",\"bad\":" + bad + ",\"verts\":" + verts + ",\"pieces\":" + pieces.Count + ",\"pOn\":" + pOn + ",\"pOk\":" + pOk
             + ",\"base\":" + (baseObj && baseObj.activeSelf ? 1 : 0) + ",\"arc\":" + arcOn + ",\"arcN\":" + arcObjs.Count + ",\"ice\":" + iceOn + ",\"iceN\":" + iceObjs.Count
             + ",\"turn\":" + turnOn + ",\"turnN\":" + turnObjs.Count + ",\"mat\":" + matOk + ",\"crOK\":" + (CollapseR > 1e8f ? 1 : 0) + ",\"dbg\":\"" + string.Join(",", secDbg) + "\"" + ",\"secC\":" + SectorsCracked() + ",\"secB\":" + SectorsBroken() + ",\"secMask\":" + secMask + ",\"pitOK\":" + (PitR <= 0f && pitT < 0 ? 1 : 0)
-            + ",\"bg\":" + Backdrop.ActiveCount() + ",\"bgN\":" + Backdrop.PartCount + ",\"bgOK\":" + (Backdrop.ColorOk(Stage) ? 1 : 0) + ",\"ghost\":" + ghost + ",\"pitPiece\":" + (pitPiece && pitPiece.activeSelf ? 1 : 0);
+            + ",\"bg\":" + Backdrop.ActiveCount() + ",\"bgN\":" + Backdrop.PartCount + ",\"bgOK\":" + (Backdrop.ColorOk(Stage) ? 1 : 0) + ",\"ghost\":" + ghost + ",\"pitPiece\":" + (pitPiece && pitPiece.activeSelf ? 1 : 0)
+            + ",\"spad\":" + spOn + ",\"spadN\":" + spadObjs.Count + ",\"pWant\":" + pWant + ",\"rim\":" + Bowl(RNow).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ",\"rNow\":" + RNow.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public static GameObject BuildVisual(Materials m)
     {
-        mat0 = m; deforms.Clear(); floorRends.Clear(); arcObjs.Clear(); iceObjs.Clear(); turnObjs.Clear();
+        mat0 = m; deforms.Clear(); floorRends.Clear(); arcObjs.Clear(); iceObjs.Clear(); turnObjs.Clear(); spadObjs.Clear();
         var root = new GameObject("Arena");
         // 床: 崩れない中央と、最終局面で外から崩れ落ちる輪（1周を8つに分けた破片）
         var floor = MeshKit.Obj("Floor", root.transform, FloorMesh(DipR, SecR0, 0, Mathf.PI * 2), m.Floor);
@@ -677,6 +834,7 @@ public static class Arena
               if (s1 - s0 > 0.3f) Add(MeshKit.Obj("TurnSpokes" + ri, turnRoot, TurnSpokeMesh(s0, s1), m.TurnSpoke), ri);
           }
         }
+        BuildSpeedPads(root.transform, m);
         foreach (var p in Pads)
         {
             float y = BaseH(p.x, p.y);

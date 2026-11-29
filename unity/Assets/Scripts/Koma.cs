@@ -53,6 +53,7 @@ public class Koma
     public bool grounded, alive = true, down;
     public float spin, spinMax, gauge;
     public float dashCd, dashT, lockT, airDashUsed, padCd, boostCd, hitFlash;
+    public readonly float[] spadCd = new float[Arena.SpadArms * Arena.SpadPerArm]; public int spadHits;   // メビウスの加速板（板ごとの待ち・踏んだ回数）
     public float specialT; public int specialPhase; public Vector3 specialTarget; public int rushLeft;
     public float shieldT, tornadoT;
     // 2026-11-28 必殺4つ追加: アンカー（重くなる）・凍え・氷の矢の溜め/突進・鎖
@@ -417,7 +418,7 @@ public class Koma
         evoG = 0; evoT = 0; evoCd = 0; slipT = 0; evoShield = false; bzT = 0; bzStagger = 0; bzKills = 0; lastHitter = null;
         st.mass = mass0; baseAtk = atk0; pb0 = pbm0; pb1 = pbm1; pb2 = pbm2; bladeBroken = diskBroken = false;
         spin = spinMax; gauge = 0; dashCd = 0; dashT = 0; airDashUsed = 0; specialPhase = 0; koWhy = ""; shieldT = 0; tornadoT = 0; rushLeft = 0;
-        dealt = 0; aerialHits = 0; specials = 0; dashes = 0; lossWall = 0; lossHit = 0; lossDash = 0; diveTarget = -1; boostCd = 0;
+        dealt = 0; aerialHits = 0; specials = 0; dashes = 0; lossWall = 0; lossHit = 0; lossDash = 0; diveTarget = -1; boostCd = 0; System.Array.Clear(spadCd, 0, spadCd.Length); spadHits = 0;
         padCd = 0; hitFlash = 0; lastVy = 0; lastHitT = -99; specialT = 0;
         superT = 0; superCd = 0; boardT = 0; fireT = 0; fireCd = 0; hiT = 0; burnSnd = 0; lastShiftT = -9; jumpReq = false; lastFire = new Vector3(0, -999, 0);
         tilt.localRotation = Quaternion.identity; tilt.localScale = Vector3.one; landT = 99f; landAmp = 0; auraT = 0;

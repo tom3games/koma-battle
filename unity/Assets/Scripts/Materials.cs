@@ -7,7 +7,7 @@ using UnityEngine;
 public class Materials
 {
     Material std, stdE, vtx, add, alpha;
-    public Material Floor, Floor2, Floor3, TurnBand, TurnSpoke, TurnSplit, TurnEdge, Ice, Base, Arc, Pad, PadSlot, Boost, Sky, Line, Stands, Truss, Warn;
+    public Material Floor, Floor2, Floor3, Floor4, TurnBand, TurnSpoke, TurnSplit, TurnEdge, Ice, Base, Arc, Pad, PadSlot, Boost, Sky, Line, Stands, Truss, Warn;
     public Texture2D Dot, Streak, Brushed, Worn, Chevron, Funnel;
 
     public Materials()
@@ -26,6 +26,7 @@ public class Materials
         Floor = Lit(Color.white, 0.48f, 0.5f, FloorTex(1024));
         Floor2 = Lit(new Color(1f, 0.74f, 0.48f), 0.3f, 0.15f, FloorTex(1024, 1));   // 丘: 砂岩のような暖かい色
         Floor3 = Lit(new Color(0.55f, 0.74f, 0.9f), 0.5f, 0.45f, FloorTex(1024, 1));   // ターンテーブル: 青みの鉄
+        Floor4 = Lit(new Color(0.8f, 0.81f, 0.83f), 0.18f, 0.05f, FloorTexMobius(1024));   // メビウス・アリーナ: 白〜グレーの競技場
         TurnBand = AddGlow(new Color(0.3f, 0.85f, 1f, 1f), Chevron);
         TurnEdge = AddGlow(new Color(1f, 0.15f, 0.1f, 1f));
         TurnSplit = AddGlow(new Color(1f, 0.6f, 0.15f, 1f));
@@ -221,6 +222,49 @@ public class Materials
                     float bolt = Mathf.Abs(Mathf.Repeat(ang * Mathf.Rad2Deg, 6f) - 3f) * Mathf.Deg2Rad * r;
                     if (Mathf.Abs(r - (Arena.R + 1.1f)) < 0.07f && bolt < 0.07f) c = new Color(0.55f, 0.56f, 0.58f);
                 }
+                c.r += grain; c.g += grain; c.b += grain;
+                px[y * n + x] = c;
+            }
+        t.SetPixels32(px); t.Apply(true, true);
+        return t;
+    }
+
+    // メビウス・アリーナの床: 白〜グレーの競技場。中心に小さな印、同心円の線を数本、急坂の始まりと縁の帯。暗すぎ・眩しすぎない明るさに抑える
+    static Texture2D FloorTexMobius(int n)
+    {
+        var t = Make(n, n);
+        var px = new Color32[n * n];
+        float px2w = 2 * Arena.Edge / n, R3 = Arena.R3, wallR = R3 * Arena.M3WallFrom;
+        Color inner = new Color(0.74f, 0.75f, 0.77f), wall = new Color(0.6f, 0.62f, 0.65f), line = new Color(0.42f, 0.45f, 0.5f), rim = new Color(0.3f, 0.32f, 0.36f), mark = new Color(0.2f, 0.36f, 0.5f);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float wx = (x + 0.5f) / n * 2 * Arena.Edge - Arena.Edge, wz = (y + 0.5f) / n * 2 * Arena.Edge - Arena.Edge;
+                float r = Mathf.Sqrt(wx * wx + wz * wz);
+                float wear = Fbm(wx * 0.4f, wz * 0.4f);
+                float grain = (Hash(x, y) - 0.5f) * 0.025f;
+                Color c;
+                if (r <= R3 + 0.05f)
+                {
+                    c = Color.Lerp(inner, wall, Mathf.SmoothStep(0, 1, (r - wallR + 1.5f) / 4f)) * (0.95f + 0.07f * wear);
+                    // 板の継ぎ目（うすい放射の線）
+                    float ang = Mathf.Atan2(wz, wx);
+                    float sp = Mathf.Abs(Mathf.Repeat(ang * Mathf.Rad2Deg + 11.25f, 22.5f) - 11.25f) * Mathf.Deg2Rad * r;
+                    if (r > 4.5f && sp < 0.02f) c *= 0.93f;
+                    // 同心円の線（4・8 m、急坂の始まり、坂の途中）
+                    foreach (var lr in new[] { 4f, 8f, wallR, 15.6f })
+                    {
+                        float k = 1f - Mathf.Clamp01((Mathf.Abs(r - lr) - (lr == wallR ? 0.07f : 0.04f)) / px2w);
+                        c = Color.Lerp(c, line, k * (lr == wallR ? 0.85f : 0.6f));
+                    }
+                    // 縁の帯
+                    if (r > R3 - 0.55f) c = Color.Lerp(c, rim, Mathf.Clamp01((r - (R3 - 0.55f)) / px2w));
+                    if (r > R3 - 0.12f) c = new Color(0.16f, 0.17f, 0.19f);   // 縁の角と外の切り立つ壁は暗く
+                    // 中心の印（細い輪と小さな丸）
+                    float m1 = 1f - Mathf.Clamp01((Mathf.Abs(r - 1.25f) - 0.05f) / px2w);
+                    c = Color.Lerp(c, mark, Mathf.Max(m1, r < 0.4f ? 1f : 0f) * 0.85f);
+                }
+                else c = new Color(0.08f, 0.085f, 0.095f) * (0.8f + wear * 0.4f);
                 c.r += grain; c.g += grain; c.b += grain;
                 px[y * n + x] = c;
             }

@@ -227,7 +227,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         send(camFor())
         fightBtn()
         break
-      case 'stage': { const t = $('stageTag'); $('stageName').textContent = practice ? '練習場' : ['アビス・ボウル', 'キングス・ヒル', 'ターンテーブル'][m.p | 0] || ''; KB.stage = m.p | 0; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); document.body.classList.add('stage-intro'); setTimeout(() => document.body.classList.remove('stage-intro'), 2600); break }
+      case 'stage': { const t = $('stageTag'); $('stageName').textContent = practice ? '練習場' : (m.name || ''); $('stageDesc').textContent = practice ? '' : (m.desc || '').split('。').filter(Boolean).join('\n'); KB.stage = m.p | 0; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); document.body.classList.add('stage-intro'); setTimeout(() => document.body.classList.remove('stage-intro'), 2600); break }
       case 'count': document.body.classList.remove('stage-intro'); Snd.rate('bgm', 1); countdown(String(m.n), false); Snd.play('tick', { vol: 0.5 }); break
       case 'go':
         countdown('勝負', true); Snd.play('go', { vol: 0.8 })
@@ -264,6 +264,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       case 'wallsoft': Snd.play('hit', { vol: Math.min(0.2, 0.06 + m.p * 0.03), rate: 1.3 }); break
       case 'dash': if (m.p === 2) { Snd.play('whoosh', { vol: 0.5, rate: 1.2 + (rush = (rush + 1) % 3) * 0.25 }); if (m.i === 0) lines(m.x, m.y, 0.4) } if (m.i === 0) Snd.play('swish', { vol: 0.7 }); else Snd.play('swish', { vol: 0.25 }); break
       case 'dive': Snd.play('whoosh', { vol: m.i === 0 ? 0.8 : 0.4, rate: 1.4 }); if (m.i === 0 && !m.p) lines(m.x, m.y, 0.5); break
+      case 'spad': if (m.i === 0) { Snd.play('swish', { vol: 0.85, rate: 1.15 }); lines(m.x, m.y, 0.3) } else Snd.play('swish', { vol: 0.22, rate: 1.15 }); break
       case 'boost': if (m.i === 0) { Snd.play('swish', { vol: 0.8, rate: 0.8 }); lines(m.x, m.y, 0.35) } break
       case 'jump': Snd.play('spring', { vol: m.i === 0 ? 0.7 : 0.3 }); break
       case 'super': Snd.play('whoosh', { vol: m.i === 0 ? 0.8 : 0.35, rate: 1.6 }); if (m.i === 0) lines(m.x, m.y, 0.6); break

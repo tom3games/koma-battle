@@ -586,7 +586,7 @@ public partial class KomaBoot
     {
         switch (k.sp)
         {
-            case 4: return dist < 6f || new Vector2(k.pos.x, k.pos.z).magnitude > Arena.R - 5f;
+            case 4: return dist < 6f || new Vector2(k.pos.x, k.pos.z).magnitude > Arena.RNow - 5f;
             case 5: return dist < 14f;
             case 6: return dist > 4.5f && dist < 14f;
             case 7: return dist < 16f;

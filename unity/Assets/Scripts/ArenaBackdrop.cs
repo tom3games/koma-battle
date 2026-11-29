@@ -14,8 +14,8 @@ public static class Backdrop
     const int Steps = 14;
     const float WallH0 = 13.9f, WallH1 = 52f;
 
-    static readonly Color[] StructTint = { new Color(1f, 0.78f, 0.56f), new Color(0.72f, 0.83f, 1f), new Color(0.56f, 0.86f, 1f) };
-    static readonly Color[] LampTint = { new Color(1f, 0.55f, 0.16f), new Color(0.82f, 0.92f, 1f), new Color(0.3f, 0.92f, 1f) };
+    static readonly Color[] StructTint = { new Color(1f, 0.78f, 0.56f), new Color(0.72f, 0.83f, 1f), new Color(0.56f, 0.86f, 1f), new Color(0.86f, 0.88f, 0.92f) };
+    static readonly Color[] LampTint = { new Color(1f, 0.55f, 0.16f), new Color(0.82f, 0.92f, 1f), new Color(0.3f, 0.92f, 1f), new Color(0.92f, 0.95f, 1f) };
 
     static Material structM, lampM, haloM, redM, coneM, redLampM;
     static readonly List<GameObject> parts = new List<GameObject>();
@@ -23,7 +23,7 @@ public static class Backdrop
 
     public static int PartCount => parts.Count;
     public static int ActiveCount() { int n = 0; foreach (var g in parts) if (g && g.activeSelf) n++; return n; }
-    public static bool ColorOk(int st) => structM && stageNow == st && structM.color == StructTint[Mathf.Clamp(st, 0, 2)] && lampM.color == LampTint[Mathf.Clamp(st, 0, 2)];
+    public static bool ColorOk(int st) => structM && stageNow == st && structM.color == StructTint[Mathf.Clamp(st, 0, 3)] && lampM.color == LampTint[Mathf.Clamp(st, 0, 3)];
 
     // 頂点色つきの面を溜めて 1 つのメッシュにする（影・法線なしの静的な形）
     class VB
@@ -193,7 +193,7 @@ public static class Backdrop
 
     public static void SetStage(int st)
     {
-        st = Mathf.Clamp(st, 0, 2); stageNow = st;
+        st = Mathf.Clamp(st, 0, 3); stageNow = st;
         if (structM == null) return;
         structM.color = StructTint[st];
         lampM.color = LampTint[st] * 1.05f; lampM.color = LampTint[st];
