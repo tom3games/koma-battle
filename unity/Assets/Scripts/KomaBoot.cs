@@ -338,7 +338,7 @@ public partial class KomaBoot : MonoBehaviour
     // 2026-11-28 本人「必殺が簡単にたまりすぎ」: 時間 2.2→1.0/秒、当てた時 ×1.5→×0.9、当てられた時 ×1.1→×0.6
     public float GaugeTime = 0.15f, GaugeDealt = 0.65f, GaugeTaken = 0.3f;   // 2026-11-29 本人「時間経過で必殺が楽にたまる・逃げててもいい」: 時間 1.6→0.3/秒、当てた時 1.8→1.2（攻めた人ほどたまる）
     // 受けるダメージの倍率 [ステージ, 型]（型 0 なし・1 速度・2 攻撃・3 重量）。typemix.mjs（3体とも CPU）で測って合わせる
-    static readonly float[,] TypeTake = { { 1f, 1.2f, 0.9f, 0.9f }, { 1f, 1f, 0.8f, 1.05f }, { 1f, 1.5f, 0.85f, 1f } };
+    static readonly float[,] TypeTake = { { 1f, 1.2f, 0.85f, 1f }, { 1f, 1f, 0.8f, 1.05f }, { 1f, 1.6f, 0.75f, 1f } };
     static readonly float[] StageDmg = { 1.2f, 1f, 1f };   // ステージごとの与ダメの倍率（ボウルの試合が長いので上げる）
     bool rmbHold; float rmbT, evoCharge, noSpecialAutoDummy; bool noSpecialAuto;
     public float HeavyDecayK = 2.4f;   // 2026-11-28 本人「重量型が強すぎる」: 質量1.4を超えた分だけ回転が早く減る（重量型 1.65 で×2.0）
@@ -520,7 +520,7 @@ public partial class KomaBoot : MonoBehaviour
             UpdateSpecial(k, dt);
             if (k.alive && phase == "fight")
             {
-                k.spin -= (0.75f * (k.bzT > 0 ? 0f : 1f) * (Arena.Stage == 1 ? 0.7f : Arena.Stage == 0 ? 1.45f : 1f) * ShaftDecayMul(k) * (1f + HeavyDecayK * (Arena.Stage == 2 ? 0.4f : 1f) * Mathf.Max(0f, k.st.mass - 1.4f)) * (Arena.Stage == 2 ? Mathf.Min(k.st.decay, 0.9f) : k.st.decay) * (Arena.Stage == 2 ? TurnDecayMul * ((k.left == (Arena.TurnDirAt(new Vector2(k.pos.x, k.pos.z).magnitude) < 0f)) ? TurnSameDecay : TurnReverseDecay) : 1f) + (sudden ? 1.2f : 0f)) * dt;   // ターンテーブル: 床と同じ向き（右回り）は減りが少し遅く、逆向き（左回り）は少し速い
+                k.spin -= (0.75f * (k.bzT > 0 ? 0f : 1f) * (Arena.Stage == 1 ? 0.7f : 1f) * ShaftDecayMul(k) * (1f + HeavyDecayK * (Arena.Stage == 2 ? 0.4f : 1f) * Mathf.Max(0f, k.st.mass - 1.4f)) * (Arena.Stage == 2 ? Mathf.Min(k.st.decay, 0.9f) : k.st.decay) * (Arena.Stage == 2 ? TurnDecayMul * ((k.left == (Arena.TurnDirAt(new Vector2(k.pos.x, k.pos.z).magnitude) < 0f)) ? TurnSameDecay : TurnReverseDecay) : 1f)) * dt;   // ターンテーブル: 床と同じ向き（右回り）は減りが少し遅く、逆向き（左回り）は少し速い
                 if (Arena.Stage == 2 && k.grounded) k.spin -= TurnWear * Mathf.Max(0f, k.st.grip - 0.7f) * Mathf.Clamp01(new Vector2(k.pos.x, k.pos.z).magnitude / Arena.R) * dt;   // 回る床の摩擦: グリップの高い（重い）足ほど、外側で回転が削れる
                 if (Arena.Stage == 2 && k.alive) k.spin = Mathf.Min(k.spinMax, k.spin + TurnGain * Mathf.Max(0f, k.st.speed - 0.9f) * dt);   // 回る床の勢いをもらう: 速く動くコマほど回転が戻る
                 if (k.braceT > 0) k.braceT -= dt;

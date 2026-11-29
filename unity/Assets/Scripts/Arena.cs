@@ -52,14 +52,23 @@ public static class Arena
         float r = Mathf.Sqrt(x * x + z * z);
         return (r >= 10.6f && r <= 12.4f) || (r >= 15.6f && r <= 17.4f);
     }
+    const float HillFlat = 0.2f, HillKnobH = 0.5f, HillKnobS = 1.7f;
+    static float HillCurve(float r)
+    {
+        if (r <= HillTopR) return HillTop;
+        float uu = Mathf.Clamp01((r - HillTopR) / (R - HillTopR));
+        return HillTop * (1f - uu * uu * (3f - 2f * uu));
+    }
     public static float Bowl(float r)
     {
         if (Stage == 2) { float tt = r / R; return 3.2f * tt * tt; }   // ターンテーブル: ほぼ平らな円盤（縁だけ少し反る）
         if (Stage == 1)
         {
-            if (r <= HillTopR) return HillTop;
-            float uu = Mathf.Clamp01((r - HillTopR) / (R - HillTopR));
-            return HillTop * (1f - uu * uu * (3f - 2f * uu));
+            // 2026-11-29 本人「中腹から膨らみを抑え、ど真ん中の赤い所だけ小さなポッチ」: 外側の坂（HillCurve）は今のまま、半径の半分から内側は高さの差を約2割に抑えてほぼ平ら＋中央に小さな丸い突起
+            float mid = R * 0.5f, hm = HillCurve(mid);
+            float k = Mathf.Lerp(HillFlat, 1f, Mathf.SmoothStep(0f, 1f, (r - (mid - 3f)) / 3f));
+            float h = r >= mid ? HillCurve(r) : hm + (HillCurve(r) - hm) * k;
+            return h + HillKnobH * Mathf.Exp(-(r * r) / (HillKnobS * HillKnobS));
         }
         float t = r / R, b = BowlH * t * t;
         if (r > BankR0) { float u = Mathf.Clamp01((r - BankR0) / (R - BankR0)); b += BankH * u * u * (3f - 2f * u); }
@@ -161,8 +170,9 @@ public static class Arena
 
     // ---------- 最終局面: 外から床が崩れ落ちる ----------
     // 2026-11-25 本人「もっと白熱する感じ」→「終盤を盛り上げる」: 外周を輪ごとに落として、最後は中央の半径 KeepR だけ残す
-    public const float KeepR = 9.2f;
-    static readonly float[] RingR = { KeepR, 12.2f, 15.2f, 18.2f, 21.2f, Edge };
+    public static float KeepR => Stage == 2 ? 9.2f : 13.5f;   // 2026-11-29 本人「崩壊は半径の6割くらいで止める」: 9.2→13.5（R=22.5 の6割）
+    static readonly float[] RingBowl = { 13.5f, 15.8f, 18.1f, 20.4f, Edge }, RingTurn = { 9.2f, 12.2f, 15.2f, 18.2f, 21.2f, Edge };
+    static float[] RingR => Stage == 2 ? RingTurn : RingBowl;   // 回転床は今まで通り（模様の輪の番号が決め打ち）
     public static float CollapseR = 1e9f;   // ここより外は奈落（物理）
     public static float SafeR = 1e9f;       // 次に落ちる線（CPU はここより内にいたがる）
     class Piece { public GameObject go; public int ring; public Vector3 center, vel, spin; public float delay; public bool falling; }
