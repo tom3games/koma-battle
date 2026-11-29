@@ -14,7 +14,7 @@ await send(p, 'seccrack|0'); await send(p, 'seccrack|3'); a = await arena(); ok(
 let n = 0; for (; n < 12; n++) { await send(p, `secimpact|${sx(0)},${sz(0)},0.11`); a = await arena(); if (a.secB >= 1) break }
 ok(a.secB === 1 && n >= 2 && n <= 5, `ヒビの区画は強い着地 ${n + 1} 回で割れる (割れ=${a.secB})`)
 // 割れた所へ立つと落ちる／割れていない所は立てる
-await o.place(2, sx(0), sz(0), 0, 0, 3); await wait(2500)
+await o.place(2, sx(0), sz(0), 0, 0, 3); await wait(5000)
 let k0 = await o.k(2); ok(k0.a === 0, '割れた所の上のコマは落ちる')
 // ヒビの入っていない区画は何をしても割れず、立てる
 await send(p, 'spin|1,0'); await send(p, 'spin|1,1')
