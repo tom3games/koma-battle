@@ -11,7 +11,7 @@ public partial class KomaBoot
 {
     // 数字の調整はここ
     const float BzSec = 8f, BzSpeedMul = 1.6f, BzAtkMul = 2f, BzSteerWeak = 0.55f, BzPull = 0.6f, BzWobble = 0.35f, BzAfterSpin = 0.05f, BzStaggerSec = 3f;
-    const float BzEvoSec = 10f, BzEvoSpeedMul = 1.8f, BzEvoAtkMul = 2.5f, BzKillBonusSec = 2f, BzKillBonusSpin = 0.05f, BzMaxAfter = 0.2f, BzEvoStagger = 2f;
+    const float BzEvoSec = 25f, BzEvoSpeedMul = 1.8f, BzEvoAtkMul = 2.5f, BzKillBonusSec = 2f, BzKillBonusSpin = 0.05f, BzMaxAfter = 0.2f, BzEvoStagger = 2f;
     const float ClawLife = 3f, ClawSpin = 3f, ClawFlinch = 0.35f, ClawGap = 1.2f, ClawRadius = 1.3f, BzBurstR = 12f, BzBurstPush = 19f;
 
     public float BzSpeed(Koma k) => k.bzT > 0 ? (k.evo ? BzEvoSpeedMul : BzSpeedMul) : (k.bzStagger > 0 ? 0.5f : (trailT[k.idx] > 0 ? 1.25f : 1f));   // ソニック・トレイルの間は走る速さも上がる
