@@ -42,6 +42,7 @@ public partial class KomaBoot
             Wave(k.pos, 5f); Pulse(k.pos, SpColors[8], 8f, 16f);
             return;
         }
+        k.spin = Mathf.Min(k.spinMax, k.spin + k.spinMax * 0.2f);   // ミラージュも +20%
         // 9: 影の分身を左右に1体ずつ（同じ持ち主の前の分身は消す）
         for (int i = mirages.Count - 1; i >= 0; i--) if (mirages[i].owner == k) { if (mirages[i].tr) Object.Destroy(mirages[i].tr.gameObject); mirages.RemoveAt(i); }
         if (mirageMat == null) mirageMat = mats.AddGlow(SpColors[9]);

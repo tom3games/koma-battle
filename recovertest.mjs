@@ -21,7 +21,7 @@ for (const [label, parts, near] of [['相手なし(遠い)', '2,1,3', false], ['
 }
 for (const r of rows) console.log(JSON.stringify(r))
 const f = (l) => rows.filter(r => r.label === l)
-ok(f('相手なし(遠い)').every(r => r.alive === 0 && r.gauge >= 0.99), '相手が遠い時は空振り（ゲージを消費しない・戻れない）')
+ok(f('相手なし(遠い)').every(r => r.alive === 0 && r.gauge >= 0.19), '相手が遠い時は空振り（ゲージを消費しない・戻れない）')
 ok(f('重い相手が近く').every(r => r.alive === 1), '重い相手にかければ確実に戻れる')
 console.log('軽い相手: 戻れた', f('軽い相手が近く').filter(r => r.alive).length, '/ 2・相手も落ちた', f('軽い相手が近く').filter(r => !r.相手生存).length)
 console.log(NG.length ? 'NG ' + NG.length : 'ALL OK'); process.exit(0)

@@ -12,14 +12,14 @@ for (const sp of only) {
   await o.place(0, -6, 0, 0, 0, 1); await o.place(1, 5, 2, 0, 0, 1); await o.place(2, 8, -4, 0, 0, 1); await wait(1200)
   if (sp === 5 || sp === 10) await send(o.p, 'spin|0.1,0')
   // 4本では撃てない
-  await send(o.p, 'gauge|400'); await o.clear(); await send(o.p, 'specialx'); await wait(500)
+  await send(o.p, 'gauge|400'); await send(o.p, 'evog|100'); await o.clear(); await send(o.p, 'specialx'); await wait(500)
   ok((await o.evs('evo')).length === 0, `${names[sp]}: 4本では極大技が出ない`)
-  const k4 = await o.k(0); ok(k4.ev === 0 && Math.abs(k4.g - 0.8) < 0.02, `${names[sp]}: ゲージ表示 4本 g=${k4.g}`)
-  await send(o.p, 'gauge|500'); await wait(300)
+  const k4 = await o.k(0); ok(k4.ev === 0 && Math.abs(k4.g - 0.8) < 0.02 && k4.eg < 0.4, `${names[sp]}: ゲージ表示 4本 g=${k4.g} 極大ゲージ eg=${k4.eg}`)
+  await send(o.p, 'gauge|500'); await send(o.p, 'evog|1000'); await wait(300)
   ok((await o.k(0)).ev === 1, `${names[sp]}: 5本で ev=1`)
   await o.clear(); await send(o.p, 'specialx'); await wait(300)
   const evs = await o.evs('evo'); ok(evs.length === 1 && evs[0].p === sp, `${names[sp]}: 極大技が出る`)
-  ok((await o.k(0)).g < 0.05, `${names[sp]}: ゲージを全部使う (g=${(await o.k(0)).g})`)
+  ok((await o.k(0)).eg < 0.05, `${names[sp]}: 極大ゲージを全部使う (eg=${(await o.k(0)).eg})`)
   await o.shot(`evo_${tag}_${sp}_a`)
   await wait(sp === 0 ? 3500 : 1800); await o.shot(`evo_${tag}_${sp}_b`)
   if (sp === 0) { /* メテオ: 岩 */ }

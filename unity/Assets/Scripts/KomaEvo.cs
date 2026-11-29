@@ -7,6 +7,9 @@ using UnityEngine;
 public partial class KomaBoot
 {
     public const float GaugeCap = 500f;
+    // 2026-11-29 本人「極大技使えなくない？」: 極大用のゲージ（evoG）を別に持つ。通常のゲージと同じだけたまり、通常の必殺で使っても減らない。EvoCap に届いたら撃てる（1試合の35〜50秒ごろが目安）
+    public const float EvoCap = 360f;
+    void GainG(Koma k, float amt) { k.gauge = Mathf.Min(GaugeCap, k.gauge + amt); k.evoG = Mathf.Min(EvoCap, k.evoG + amt); }
     // 数字の調整はここ
     const float EvoMeteorR = 10f, EvoMeteorDmg = 1.6f, EvoMeteorKnock = 1.8f;
     const float EvoTornadoSec = 5f, EvoStrikeEvery = 0.6f, EvoStrikeRange = 10f;
@@ -21,17 +24,18 @@ public partial class KomaBoot
 
     // 撃てるか（ゲージ満タン。スパイラルは回転が2割を切っている時だけ）
     bool evoCasting;
-    public bool EvoReady(Koma k) => k.alive && k.gauge >= GaugeCap - 0.01f && (k.sp != 5 || k.SpinRatio < 0.2f) && (k.sp != 10 || k.SpinRatio < 0.5f);
+    public bool EvoReady(Koma k) => k.alive && k.evoG >= EvoCap - 0.01f && (k.sp != 5 || k.SpinRatio < 0.2f) && (k.sp != 10 || k.SpinRatio < 0.5f);
 
     public void TryEvolved(Koma k, Vector3 aim)
     {
         if (!k.alive || k.specialPhase > 0 || k.tornadoT > 0 || k.shieldT > 0 || k.anchorT > 0 || k.chainTo != null || phase != "fight") return;
-        if (k.gauge < GaugeCap - 0.01f) return;
+        if (k.evoG < EvoCap - 0.01f) return;
         if ((k.sp == 5 && k.SpinRatio >= 0.2f) || (k.sp == 10 && k.SpinRatio >= 0.5f)) { if (k.isPlayer && !autoPlayer) EmitEv("deny", k, 1); return; }
-        int before = k.specials; k.evoT = 6f; k.gauge = NeedOf(k);   // 通常の撃ち出しを通して、消費は全部（NeedOf 引いて 0）
+        int before = k.specials; k.evoT = 6f; float savedG = k.gauge; k.gauge = Mathf.Max(savedG, NeedOf(k));   // 通常の撃ち出しを通す（必要量は通常のゲージが足りなくても足す）
         EmitEv("evo", k, k.sp);   // 先に知らせる（画面側は続く通常の「special」の派手な演出を省く）
         evoCasting = true; TrySpecial(k, aim); evoCasting = false;
-        if (k.specials == before) { k.evoT = 0; k.gauge = GaugeCap; EmitEv("evocancel", k, 0); return; }   // 撃てなかった（相手がいない等）
+        if (k.specials == before) { k.evoT = 0; k.gauge = savedG; EmitEv("evocancel", k, 0); return; }
+        k.evoG = 0;   // 撃てなかった（相手がいない等）
         SlowFx(0.28f, 0.5f);
         EvoStart(k);
     }

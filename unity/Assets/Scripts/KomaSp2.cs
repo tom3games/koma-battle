@@ -11,7 +11,7 @@ public partial class KomaBoot
     const float SpiralBase = 21f, SpiralMin = 1.0f, SpiralMax = 2.4f;
     const float ArrowSpeed = 60f, ArrowDashSec = 0.27f, ArrowTeleSec = 0.95f, FrostSec = 2f, FrostSlow = 0.5f, ArrowDmg = 3.0f;
     const float ArrowHitVn = 26f;
-    const float ChainSec = 3.2f, ChainLen = 6.8f;
+    const float ChainSec = 3.2f, ChainLen = 6.8f, RecoverUpMax = 7.5f;
 
     int cpuSpMode = -1;
     static readonly Color IceC = new Color(0.7f, 0.93f, 1f);
@@ -47,6 +47,7 @@ public partial class KomaBoot
         if (k.sp == 4)
         {
             // グラビティ・アンカー: 5秒だけ超重量。当てられても動かず、当てた相手の方が弾かれる
+            k.spin = Mathf.Min(k.spinMax, k.spin + k.spinMax * 0.25f);   // アンカーも回転が戻る（+25%）
             k.anchorT = AnchorSec; k.vel = new Vector3(k.vel.x * 0.1f, Mathf.Min(k.vel.y, 0f), k.vel.z * 0.1f);
             EmitEv("special", k, 4); SpecialFx(k, 0.9f);
             Wave(k.pos, 6f); Wave(k.pos, 10f); Dust(k.pos, 50); Scorch(k.pos, 3.2f);
@@ -73,6 +74,7 @@ public partial class KomaBoot
             Vector3 dir = h.sqrMagnitude > 0.04f ? h.normalized : Vector3.forward;
             if (k.isPlayer && !autoPlayer) { var ad = AssistDir(k, dir); dir = new Vector3(ad.x, 0, ad.z).normalized; }
             dir = ArrowLead(k, dir);   // 坂で動いている相手へは、輪を開いている間に動く分だけ先へ向ける
+            k.spin = Mathf.Min(k.spinMax, k.spin + k.spinMax * 0.2f);   // アローも +20%
             k.arrowDir = dir; k.arrowFrom = k.pos; k.arrowT = 0; k.arrowRings = 0; k.specialPhase = 30;
             k.arrowLen = ArrowReach(k.pos, dir);   // 2026-11-28 本人「場外になるまで進むことはないように。端で耐えるくらいまでは入っていい」: 縁・穴の手前までに切る
             k.vel = new Vector3(0, Mathf.Min(k.vel.y, 0f), 0);
@@ -492,7 +494,14 @@ public partial class KomaBoot
                       Vector3 tv = to.normalized * pull; float kf = 1f - Mathf.Exp(-10f * dt);
                       c.a.vel.x = Mathf.Lerp(c.a.vel.x, tv.x, kf); c.a.vel.z = Mathf.Lerp(c.a.vel.z, tv.z, kf);
                   } }
-                if (!c.a.grounded) c.a.vel.y = Mathf.Max(c.a.vel.y, (c.b.pos.y + 1.2f - c.a.pos.y) * 3.5f);
+                // 2026-11-29 本人「復帰の時のジャンプが大きすぎる」: 目標を相手の高さ+0.6 に下げ、上向きの速さに上限（7.5）を付け、床の高さに届いたら上向きをやめる（深く落ちても高く跳ね上がらない・縁へふわっと戻る）
+                if (!c.a.grounded)
+                {
+                    float need = c.b.pos.y + 0.6f - c.a.pos.y;
+                    float up = need > 0.3f ? Mathf.Min(RecoverUpMax, need * 3f) : 0f;
+                    c.a.vel.y = Mathf.Min(Mathf.Max(c.a.vel.y, up), RecoverUpMax);
+                    if (need <= 0.3f && c.a.vel.y > 0f) c.a.vel.y *= 0.5f;
+                }
                 DrawChain(c);
                 if (c.t <= 0f || c.a.grounded && c.t < c.dur - 0.25f) { c.a.vel.x *= 0.3f; c.a.vel.z *= 0.3f; EndChain(c); }
                 continue;

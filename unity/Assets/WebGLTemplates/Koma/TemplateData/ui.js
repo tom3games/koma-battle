@@ -41,7 +41,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       { n: 'なし', d: 'なし', f: 'パッシブを使わない。', x: '' },
       { n: '逆鱗', d: 'ピンチで強化', f: '回転が3割を切ると赤黒いオーラが噴き出し、芯が赤く光る。', x: '回転30%以下で発動 攻撃+25% 弾かれにくい' },
       { n: '天翔', d: '空中で強化', f: '空中にいる間、光の羽が広がる。急降下が強くなり、着地で衝撃波が出る。', x: '急降下のダメージ+30% 着地の衝撃波 範囲4.5m' },
-      { n: '魂喰らい', d: '当てて回復', f: '当てた相手から光の粒を吸い出し、削った回転の一部を自分に戻す。', x: '削った分の40%を回復' },
+      { n: '魂喰らい', d: '当てて回復', f: '当てた相手から光の粒を吸い出し、削った回転の一部を自分に戻す。', x: '削った分の10%を回復' },
       { n: '雷鳴の刻印', d: '3回当てて雷', f: '同じ相手に当てるたび紫の紋章がつき、3つで雷が落ちる。落ちる前に床へ円が出るので、円の外へ逃げれば外れる。円の中にいる全員に当たる（使った本人は除く）。', x: '予告0.55秒 範囲2.4m ダメージ14 当たると0.9秒止まる' },
       { n: '不屈', d: '1度だけ復活', f: '1試合に1度、回転が0になる瞬間に踏みとどまり、回転15%で復活する。場外（コースアウト）では発動しない。', x: '1試合1回 回転15%で復活 場外では発動しない' },
       { n: '紅蓮の轍', d: '炎の跡', f: '回転が7割以上の間、通った跡に炎が残り、踏んだ相手の回転を少しずつ削る。', x: '回転70%以上で発動 炎は2.5秒残る' },
@@ -575,7 +575,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   $('prBack').onclick = () => { Snd.play('ui', { vol: 0.5 }); pracExit() }
   $('prReset').onclick = () => { Snd.play('ui', { vol: 0.5 }); send('pracreset'); $('psD').textContent = $('psV').textContent = $('psR').textContent = $('psM').textContent = $('psP').textContent = '-' }
   $('prSp').onclick = () => { pracSp = (pracSp + 1) % SPECIALS.length; pracSpLabel(); send(`setsp|${pracSp},0`); send('gauge|100'); Snd.play('ui', { vol: 0.5 }) }
-  $('prEvo').onclick = () => { Snd.play('ui', { vol: 0.5 }); send('gauge|500'); setTimeout(() => send('specialx'), 90) }
+  $('prEvo').onclick = () => { Snd.play('ui', { vol: 0.5 }); send('gauge|500'); send('evog|1000'); setTimeout(() => send('specialx'), 90) }
   document.querySelectorAll('#prDummy button').forEach(b => b.onclick = () => {
     pracDummy = +b.dataset.d; send(`dummytype|${pracDummy}`); Snd.play('ui', { vol: 0.4 })
     document.querySelectorAll('#prDummy button').forEach(x => x.classList.toggle('on', x === b))
@@ -604,7 +604,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       // 2026-11-25 本人「左上に残り回転数みたいなの出すのやめて」: 数字は出さない。回転は名札の細い線とコマの揺れで見せる
       const nd = me.nd || 1, ready = me.g >= nd - 1e-6, evoR = me.ev === 1 && me.a === 1
       document.body.classList.toggle('bz', me.bz === 1 || me.bz === 2); document.body.classList.toggle('bzevo', me.bz === 2)
-      $('spChip').classList.toggle('evo', evoR); $('tSpBtn').classList.toggle('evo', evoR); $('spChip').style.setProperty('--ec', me.ec || 0)
+      $('spChip').classList.toggle('evo', evoR); $('tSpBtn').classList.toggle('evo', evoR); $('spChip').style.setProperty('--ec', me.ec || 0); $('spChip').style.setProperty('--eg', Math.min(1, me.eg || 0)); $('tSpBtn').style.setProperty('--eg', Math.min(1, me.eg || 0))
       { const bars = Math.floor(me.g * 5 + 1e-6); if ($('tNd').dataset.b !== String(bars)) { $('tNd').dataset.b = bars; $('tNd').textContent = bars } }
       const full = ready && me.a === 1 && me.ok === 1
       $('spChip').classList.toggle('wait', ready && me.a === 1 && me.ok === 0); $('tSpBtn').classList.toggle('wait', ready && me.a === 1 && me.ok === 0)

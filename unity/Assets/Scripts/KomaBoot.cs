@@ -273,6 +273,8 @@ public partial class KomaBoot : MonoBehaviour
                     var sunL = GameObject.Find("Sun"); if (sunL) sunL.GetComponent<Light>().shadows = LightShadows.Hard;
                 }
                 break;
+            case "evog": player.evoG = Mathf.Clamp(N(0), 0f, EvoCap); break;   // 検査用: 極大ゲージ
+            case "nospecial": noSpecialAuto = N(0) > 0; break;   // 検査用: 自動操作の自分は必殺を撃たない（貯まるだけ）
             case "special": touchSpecial = true; break;
             case "specialx": { var t = Nearest(player); if (phase == "fight" && player.alive) TryEvolved(player, t != null ? t.pos : player.pos + Vector3.forward); break; }   // 極大技（スマホ・検査用）
             case "gauge": if (nums.Length > 1) komas[(int)N(1)].gauge = N(0); else player.gauge = N(0); break;
@@ -330,9 +332,9 @@ public partial class KomaBoot : MonoBehaviour
     // 2026-11-28 本人「必殺が簡単にたまりすぎ」: 時間 2.2→1.0/秒、当てた時 ×1.5→×0.9、当てられた時 ×1.1→×0.6
     public float GaugeTime = 1.6f, GaugeDealt = 1.8f, GaugeTaken = 1.1f;
     // 受けるダメージの倍率 [ステージ, 型]（型 0 なし・1 速度・2 攻撃・3 重量）。typemix.mjs（3体とも CPU）で測って合わせる
-    static readonly float[,] TypeTake = { { 1f, 0.55f, 1.4f, 0.85f }, { 1f, 1f, 1f, 0.75f }, { 1f, 0.8f, 1f, 1.15f } };
+    static readonly float[,] TypeTake = { { 1f, 0.45f, 1.55f, 0.85f }, { 1f, 1f, 1f, 0.75f }, { 1f, 0.8f, 1f, 1.15f } };
     static readonly float[] StageDmg = { 1.2f, 1f, 1f };   // ステージごとの与ダメの倍率（ボウルの試合が長いので上げる）
-    bool rmbHold; float rmbT, evoCharge;
+    bool rmbHold; float rmbT, evoCharge, noSpecialAutoDummy; bool noSpecialAuto;
     public float HeavyDecayK = 2.4f;   // 2026-11-28 本人「重量型が強すぎる」: 質量1.4を超えた分だけ回転が早く減る（重量型 1.65 で×2.0）
     public float TurnSudden = 70f, TurnDecayMul = 0.8f, TurnWear = 0.8f, TurnGain = 0.6f, TurnSpeedK = 0.5f;
     public float TurnSameDecay = 0.88f, TurnReverseDecay = 1.15f;
@@ -523,7 +525,7 @@ public partial class KomaBoot : MonoBehaviour
                     if (k.braceFxT <= 0) { k.braceFxT = 0.09f; Spark(k.pos + Vector3.up * 0.05f, new Vector3(Random.Range(-1f, 1f), 0.3f, Random.Range(-1f, 1f)), 4, 0.55f); }
                     if (Random.value < 0.02f) EmitEv("brace", k, 0);
                 }
-                k.gauge = Mathf.Min(GaugeCap, k.gauge + GaugeTime * k.st.gaugeRate * dt);
+                GainG(k, GaugeTime * k.st.gaugeRate * dt);
                 if (k.spin <= 0) { k.spin = 0; KO(k, "spin"); }
                 // 奇跡: 回転数が上限近くを保つと、数秒だけ通り道に炎が残る（本人は無傷）
                 if (k.alive)
@@ -833,6 +835,7 @@ public partial class KomaBoot : MonoBehaviour
     void TrySpecial(Koma k, Vector3 aim)
     {
         if (!k.alive || k.specialPhase > 0 || k.tornadoT > 0 || k.shieldT > 0 || k.anchorT > 0 || k.chainTo != null) return;
+        if (noSpecialAuto && k.isPlayer && autoPlayer) return;
         if (k.gauge < NeedOf(k) || (k.sp == 5 && k.SpinRatio >= 0.3f) || (k.sp == 10 && k.SpinRatio >= 0.5f))
         {
             // ラスト・スパイラルは回転が3割を切るまで撃てない（押したら「撃てない」と分かる）
@@ -853,6 +856,7 @@ public partial class KomaBoot : MonoBehaviour
         {
             // ファントム・レイド: 近い相手へ3連続の突進
             k.specialPhase = 20; k.rushLeft = 3; k.specialT = 0f;
+            k.spin = Mathf.Min(k.spinMax, k.spin + k.spinMax * 0.2f);   // 2026-11-29 回転が戻らない技は勝率0%だった（メテオ+20%・テンペスト+15%・イージス+35%は戻る）: レイドも +20%
             EmitEv("special", k, 2); SpecialFx(k, 2.0f);
             return;
         }
@@ -1059,7 +1063,7 @@ public partial class KomaBoot : MonoBehaviour
         k.clingT = 0; k.cpuSaveAt = -1;
         Vector3 inD = -k.clingOut;
         k.pos = k.clingAt + Vector3.up * 0.3f;
-        k.vel = inD * 15f * Mathf.Lerp(1f, k.st.speed, 0.4f) + Vector3.up * 9.5f;
+        k.vel = inD * ClingInSpeed * Mathf.Lerp(1f, k.st.speed, 0.4f) + Vector3.up * ClingUp;   // 2026-11-29 本人「縁から戻る時もジャンプしすぎ」: 上向き 9.5→4.5・内向き 15→11（縁の内側へ低く戻る）
         k.grounded = false; k.dashT = 0.3f; k.dashCd = Mathf.Max(k.dashCd, 0.6f); k.airDashUsed = 0;
         k.spin = Mathf.Min(k.spinMax, k.spin + k.spinMax * 0.04f);
         Spark(k.clingAt + Vector3.up * 0.3f, inD + Vector3.up, 70, 1.6f); Wave(k.clingAt, 4f); Pulse(k.clingAt, new Color(1f, 0.8f, 0.4f), 10f, 12f);
@@ -1069,6 +1073,7 @@ public partial class KomaBoot : MonoBehaviour
 
     // ---------- 物理 ----------
     const float G = 28f, StepUp = 0.35f, WallMinBounce = 2.0f;
+    const float ClingInSpeed = 11f, ClingUp = 4.5f;
     // 壁の中から一番近い外（壁の高さが低い向き）
     Vector2 WallOut(Vector2 q)
     {
@@ -1491,8 +1496,8 @@ public partial class KomaBoot : MonoBehaviour
         if (to.evoShield && to.shieldT > 0 && from != to && from.alive) { float rf = dmg * EvoReflect; from.spin -= rf; from.lossHit += rf; Spark(from.Center, Vector3.up, 16, 1f); if (from.spin <= 0) { from.spin = 0; KO(from, "spin"); } }   // イージス進化版: 受けた分の一部を相手へ跳ね返す
         if (from.st.steal > 0 && from.alive) from.spin = Mathf.Min(from.spinMax, from.spin + dmg * from.st.steal);
         from.dealt += dmg; PasSoul(from, to, dmg);
-        from.gauge = Mathf.Min(GaugeCap, from.gauge + dmg * GaugeDealt * from.st.gaugeRate);
-        to.gauge = Mathf.Min(GaugeCap, to.gauge + dmg * GaugeTaken * to.st.gaugeRate);
+        GainG(from, dmg * GaugeDealt * from.st.gaugeRate);
+        GainG(to, dmg * GaugeTaken * to.st.gaugeRate);
         if (to.spin <= 0) { to.spin = 0; KO(to, "spin"); }
     }
 
@@ -1985,7 +1990,7 @@ public partial class KomaBoot : MonoBehaviour
             var sp = cam.WorldToViewportPoint(k.pos + Vector3.up * 1.25f);
             sb.Append("{\"i\":").Append(k.idx).Append(",\"a\":").Append(k.alive ? 1 : 0).Append(",\"sp\":").Append(F(k.SpinRatio))
               .Append(",\"pb\":[").Append(F(k.pb0 / Mathf.Max(1f, k.pbm0))).Append(',').Append(F(k.pb1 / Mathf.Max(1f, k.pbm1))).Append(',').Append(F(k.pb2 / Mathf.Max(1f, k.pbm2))).Append(']')
-              .Append(",\"nd\":").Append(F(NeedOf(k) / GaugeCap)).Append(",\"g\":").Append(F(k.gauge / GaugeCap)).Append(",\"bz\":").Append(k.bzT > 0 ? (k.evo ? 2 : 1) : k.bzStagger > 0 ? 3 : 0).Append(",\"ev\":").Append(EvoReady(k) ? 1 : 0).Append(",\"ec\":").Append(k.isPlayer ? F(evoCharge) : "0").Append(",\"ok\":").Append(SpecialReady(k) ? 1 : 0).Append(",\"fz\":").Append(k.frostT > 0 ? 1 : 0).Append(",\"br\":").Append(k.Bracing ? 1 : 0).Append(",\"rc\":").Append(k.sp == 7 && SpecialReady(k) && IsFalling(k) && NearestWithin(k, RecoverRange) != null ? 1 : 0).Append(",\"cd\":").Append(F(Mathf.Clamp01(k.dashCd / (DashCdBase * k.st.dashCd))))
+              .Append(",\"nd\":").Append(F(NeedOf(k) / GaugeCap)).Append(",\"g\":").Append(F(k.gauge / GaugeCap)).Append(",\"bz\":").Append(k.bzT > 0 ? (k.evo ? 2 : 1) : k.bzStagger > 0 ? 3 : 0).Append(",\"eg\":").Append(F(k.evoG / EvoCap)).Append(",\"ev\":").Append(EvoReady(k) ? 1 : 0).Append(",\"ec\":").Append(k.isPlayer ? F(evoCharge) : "0").Append(",\"ok\":").Append(SpecialReady(k) ? 1 : 0).Append(",\"fz\":").Append(k.frostT > 0 ? 1 : 0).Append(",\"br\":").Append(k.Bracing ? 1 : 0).Append(",\"rc\":").Append(k.sp == 7 && SpecialReady(k) && IsFalling(k) && NearestWithin(k, RecoverRange) != null ? 1 : 0).Append(",\"cd\":").Append(F(Mathf.Clamp01(k.dashCd / (DashCdBase * k.st.dashCd))))
               .Append(",\"x\":").Append(F(sp.x)).Append(",\"y\":").Append(F(sp.y)).Append(",\"z\":").Append(F(sp.z))
               .Append(",\"vx\":").Append(F(k.vel.x)).Append(",\"vz\":").Append(F(k.vel.z)).Append(",\"yaw\":").Append(F(camYaw)).Append(",\"air\":").Append(k.grounded ? 0 : 1).Append(",\"h\":").Append(F(k.pos.y)).Append(",\"gh\":").Append(F(Arena.H(k.pos.x, k.pos.z))).Append(",\"wx\":").Append(F(k.pos.x)).Append(",\"wz\":").Append(F(k.pos.z)).Append(",\"r\":").Append(F(new Vector2(k.pos.x, k.pos.z).magnitude))
               .Append(",\"ps\":").Append(k.pas).Append(",\"wg\":").Append(k.WingsOn ? 1 : 0).Append(",\"rg\":").Append(k.rage ? 1 : 0).Append(",\"sn\":").Append(k.stampN).Append(",\"lf\":").Append(k.left ? 1 : 0)
