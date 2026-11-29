@@ -7,9 +7,12 @@ using UnityEngine;
 public partial class KomaBoot
 {
     public const float GaugeCap = 500f;
+    // 2026-11-29 本人「必殺技を1回撃ったら、極大ゲージも1回分減る」: 通常の必殺を撃つたびに、極大ゲージからもその技の必要量を引く（TrySpecial）
     // 2026-11-29 本人「極大技使えなくない？」: 極大用のゲージ（evoG）を別に持つ。通常のゲージと同じだけたまり、通常の必殺で使っても減らない。EvoCap に届いたら撃てる（1試合の35〜50秒ごろが目安）
-    public const float EvoCap = 360f;
-    void GainG(Koma k, float amt) { k.gauge = Mathf.Min(GaugeCap, k.gauge + amt); k.evoG = Mathf.Min(EvoCap, k.evoG + amt); }
+    public float EvoCapV = 800f;                 // 満タンの量（evocap コマンドで検査用に変えられる）
+    public float EvoCap => EvoCapV;
+    public float EvoGainMul = 2f;   // 極大ゲージは通常の2倍の速さでたまる（通常の必殺を撃つたびに必要量が引かれるので、撃ちながらでも少しずつ増える）
+    void GainG(Koma k, float amt) { k.gauge = Mathf.Min(GaugeCap, k.gauge + amt); k.evoG = Mathf.Min(EvoCap, k.evoG + amt * EvoGainMul); }
     // 数字の調整はここ
     const float EvoMeteorR = 10f, EvoMeteorDmg = 1.6f, EvoMeteorKnock = 1.8f;
     const float EvoTornadoSec = 5f, EvoStrikeEvery = 0.6f, EvoStrikeRange = 10f;

@@ -87,6 +87,29 @@ public partial class KomaBoot
         }
     }
 
-    // 毎フレーム（回転の減りに足す倍率）: 軸が壊れかけだと回転が速く減る
-    float ShaftDecayMul(Koma k) => k.pbm2 > 0f && k.pb2 < k.pbm2 * ShaftLow ? ShaftLowDecay : 1f;
+    // 毎フレーム（回転の減りに足す倍率）: 軸が削れるほど段階的に回転が速く減る（60%を切ると×1.15・30%を切ると×1.5）
+    float ShaftDecayMul(Koma k) => k.pbm2 <= 0f ? 1f : k.pb2 < k.pbm2 * ShaftLow ? ShaftLowDecay : k.pb2 < k.pbm2 * 0.6f ? 1.15f : 1f;
+    // 曲がりにくさ（操作の加速に掛ける）: 軸が削れるほど鈍る
+    float ShaftSteer(Koma k) => k.pbm2 <= 0f ? 1f : k.pb2 < k.pbm2 * ShaftLow ? 0.8f : k.pb2 < k.pbm2 * 0.6f ? 0.92f : 1f;
+
+    // ---------- 負担で軸が削れる（2026-11-29 本人OK）----------
+    // 負担の大きい動きを繰り返すと軸（一番下）が少し削れる。1回 1〜3%。普通に遊んで折れることはなく、無茶を続けた時だけ折れる。
+    // 重い型は丈夫・軽い型は削れやすい。CPU も同じ決まりで、無茶を控えるぶん×0.7
+    const float StrainScale = 0.6f;   // 全体の倍率（無茶を続けても 70 秒以降に折れる目安）
+    const float StrainLand = 3f, StrainTurn = 1.6f, StrainSuper = 1.5f, StrainLean = 1.0f, StrainBracePerSec = 0.45f, StrainWall = 0.35f, StrainCling = 1.0f;
+    void Strain(Koma k, float pct)
+    {
+        if (!k.alive || phase != "fight" || pct <= 0f || k.pbm2 <= 0f || k.pb2 <= 0f) return;
+        float mul = Mathf.Clamp(2.0f - k.st.mass, 0.6f, 1.4f) * (k.isPlayer && !autoPlayer ? 1f : 0.7f);
+        float amt = k.pbm2 * pct * 0.01f * mul * StrainScale;
+        PartWear(k, 2, amt);
+        if (amt >= k.pbm2 * 0.008f && fightT - k.strainSndT > 0.35f && k.alive) { k.strainSndT = fightT; EmitEv("strain", k, pct); }   // 削れた瞬間の小さな「ジャリッ」
+    }
+    void StrainOver(Koma k, float pctPerSec, float dt)
+    {
+        if (!k.alive || phase != "fight" || k.pb2 <= 0f) return;
+        float mul = Mathf.Clamp(2.0f - k.st.mass, 0.6f, 1.4f) * (k.isPlayer && !autoPlayer ? 1f : 0.7f);
+        k.pb2 = Mathf.Max(0f, k.pb2 - k.pbm2 * pctPerSec * 0.01f * mul * StrainScale * dt);   // 長押しは少しずつ（音・火花なし）
+        if (k.pb2 <= 0f) { k.pb2 = 0.0001f; PartWear(k, 2, 1f); }   // 折れた（KO まで PartWear が処理）
+    }
 }

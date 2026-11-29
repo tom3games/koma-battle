@@ -273,6 +273,8 @@ public partial class KomaBoot : MonoBehaviour
                     var sunL = GameObject.Find("Sun"); if (sunL) sunL.GetComponent<Light>().shadows = LightShadows.Hard;
                 }
                 break;
+            case "evocap": EvoCapV = Mathf.Max(50f, N(0)); break;   // 検査用: 極大ゲージの満タンの量
+            case "evogain": EvoGainMul = N(0); break;   // 検査用
             case "evog": player.evoG = Mathf.Clamp(N(0), 0f, EvoCap); break;   // 検査用: 極大ゲージ
             case "nospecial": noSpecialAuto = N(0) > 0; break;   // 検査用: 自動操作の自分は必殺を撃たない（貯まるだけ）
             case "special": touchSpecial = true; break;
@@ -520,7 +522,7 @@ public partial class KomaBoot : MonoBehaviour
                 if (k.braceT > 0) k.braceT -= dt;
                 if (k.Bracing && k.grounded)
                 {
-                    k.spin -= BraceWear * BraceWearF(k) * dt; k.lossHit += BraceWear * BraceWearF(k) * dt;
+                    k.spin -= BraceWear * BraceWearF(k) * dt; k.lossHit += BraceWear * BraceWearF(k) * dt; StrainOver(k, StrainBracePerSec, dt);
                     k.braceFxT -= dt;
                     if (k.braceFxT <= 0) { k.braceFxT = 0.09f; Spark(k.pos + Vector3.up * 0.05f, new Vector3(Random.Range(-1f, 1f), 0.3f, Random.Range(-1f, 1f)), 4, 0.55f); }
                     if (Random.value < 0.02f) EmitEv("brace", k, 0);
@@ -776,6 +778,7 @@ public partial class KomaBoot : MonoBehaviour
             if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
             dir.Normalize();
             dir = AssistDir(k, dir);
+            { Vector3 hv0 = new Vector3(k.vel.x, 0, k.vel.z); float hs0 = hv0.magnitude; if (hs0 > 6f && Vector3.Dot(dir, hv0 / hs0) < -0.2f) Strain(k, StrainTurn); }   // 急な方向転換（ダッシュの切り返し）
             float sp = 19f * k.st.speed * (k.frostT > 0 ? FrostSlow : 1f);
             if (k.chainFrom != null) Tug(k, dir);
             float keep = stickDash ? 0f : 0.25f;   // スマホは倒した向きへまっすぐ（前の勢いを混ぜない）
@@ -843,7 +846,7 @@ public partial class KomaBoot : MonoBehaviour
             return;
         }
         k.gauge = Mathf.Max(0f, k.gauge - NeedOf(k)); k.specials++;
-        if (!evoCasting) EvoClearForNormal(k);
+        if (!evoCasting) { EvoClearForNormal(k); k.evoG = Mathf.Max(0f, k.evoG - NeedOf(k)); }   // 撃つたびに極大ゲージも必要量だけ減る
         if (k.sp >= 4) { SpecialNew(k, aim); return; }
         if (k.sp == 1)
         {
@@ -956,7 +959,7 @@ public partial class KomaBoot : MonoBehaviour
     void StartSuper(Koma k)
     {
         if (!k.alive || phase != "fight" || k.superCd > 0 || k.superT > 0) return;
-        k.superT = 1f; k.superCd = 6f; k.dashes++;
+        k.superT = 1f; k.superCd = 6f; k.dashes++; Strain(k, StrainSuper);
         fovKick = Mathf.Max(fovKick, 7f);
         Spark(k.Center, Vector3.up * 0.3f, 24, 1.1f);
         EmitEv("super", k, 0);
@@ -1021,7 +1024,7 @@ public partial class KomaBoot : MonoBehaviour
     {
         if (!k.alive || k.leanCd > 0 || k.clingT > 0 || k.specialPhase > 0 || phase != "fight") return;
         Vector3 d = new Vector3(dir.x, 0, dir.y); if (d.sqrMagnitude < 1e-4f) return; d.Normalize();
-        k.leanDir = d; k.leanT = LeanTime; k.leanCd = LeanTime + 0.2f;
+        k.leanDir = d; k.leanT = LeanTime; k.leanCd = LeanTime + 0.2f; Strain(k, StrainLean);
         if (k.grounded) k.vel += d * 6f;
         EmitEv("lean", k, 0);
     }
@@ -1034,7 +1037,7 @@ public partial class KomaBoot : MonoBehaviour
     void StartCling(Koma k, Vector3 at, Vector3 outD)
     {
         k.clingWin = ClingWin; k.clingT = ClingWin; k.clingCd = 6f; k.clingHit = false;
-        k.clingAt = at + outD * 0.25f + Vector3.up * 0.05f; k.clingOut = outD;
+        k.clingAt = at + outD * 0.25f + Vector3.up * 0.05f; k.clingOut = outD; Strain(k, StrainCling);
         k.pos = k.clingAt; k.vel = Vector3.zero; k.grounded = false; k.dashT = 0; k.lockT = 0;
         k.cpuSaveAt = (!k.isPlayer || autoPlayer) && rng.NextDouble() < 0.55 ? ClingWin - (0.35f + (float)rng.NextDouble() * 0.45f) : -1f;
         Spark(k.clingAt + Vector3.up * 0.1f, outD + Vector3.up * 0.6f, 24, 0.9f);
@@ -1107,7 +1110,7 @@ public partial class KomaBoot : MonoBehaviour
         if (ctrl && k.lockT <= 0)
         {
             // 2026-11-25 本人「シフトボタン押しながらの移動で少し早くなるように」: Shift で加速と上限を少し上げる
-            float acc = 26f * k.st.speed * BzSpeed(k) * (k.grounded ? 1f : 0.3f * k.st.air) * (k.superT > 0 ? 4.5f : (k.isPlayer && sprint ? 2.2f : 1f)) * (k.frostT > 0 ? FrostSlow : 1f) * (k.anchorT > 0 ? 0.4f : 1f) * (k.chainTo != null ? 1.6f : 1f) * (Arena.IceAt(p.x, p.z) ? 0.4f : 1f) * (k.Bracing ? 0.5f : 1f);   // 2026-11-26 本人「シフトの加速度をあげて」1.3→2.2
+            float acc = 26f * k.st.speed * BzSpeed(k) * ShaftSteer(k) * (k.grounded ? 1f : 0.3f * k.st.air) * (k.superT > 0 ? 4.5f : (k.isPlayer && sprint ? 2.2f : 1f)) * (k.frostT > 0 ? FrostSlow : 1f) * (k.anchorT > 0 ? 0.4f : 1f) * (k.chainTo != null ? 1.6f : 1f) * (Arena.IceAt(p.x, p.z) ? 0.4f : 1f) * (k.Bracing ? 0.5f : 1f);   // 2026-11-26 本人「シフトの加速度をあげて」1.3→2.2
             Vector2 mv = move;
             mv = BzSteer(k, mv, dt);
             if (k.superT > 0 && mv.sqrMagnitude < 0.04f) { var hv0 = new Vector2(v.x, v.z); if (hv0.magnitude > 1f) mv = hv0.normalized; }
@@ -1249,6 +1252,7 @@ public partial class KomaBoot : MonoBehaviour
                     Dust(new Vector3(np.x, p.y, np.z), 2);
                     Spark(new Vector3(np.x, p.y + 0.35f, np.z), new Vector3(n.x, 0.4f, n.y), 3, 0.4f);
                     if (k.isPlayer) EmitEv("wallsoft", k, -vn);
+                    Strain(k, StrainWall);
                 }
             }
             v.x = vh.x; v.z = vh.y;
@@ -1350,6 +1354,7 @@ public partial class KomaBoot : MonoBehaviour
     void Landed(Koma k, Vector3 at, float impactV, Vector3 v)
     {
         float s = Mathf.Clamp01((impactV - 6f) / 24f);
+        if (impactV > 8f) Strain(k, StrainLand * Mathf.Clamp01((impactV - 8f) / 18f));   // 高い所からの着地は高さに比例して軸が削れる（一番多め）
         k.Land(impactV, new Vector3(v.x, 0, v.z));
         Dust(at, Mathf.RoundToInt(6 + 26 * s));
         Spark(at + Vector3.up * 0.1f, Vector3.up, Mathf.RoundToInt(6 + 46 * s), 0.6f + 0.8f * s);

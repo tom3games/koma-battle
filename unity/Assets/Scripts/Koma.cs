@@ -73,6 +73,7 @@ public class Koma
     public int pas = -1; public float baseAtk = 1f, pasCd;
     // 2026-11-28 パーツ破損: 刃（外周・横の体当たりで削れる）・円盤（中・上からで削れる）・軸（下・かち上げで削れる）。壊れ方は KomaParts.cs
     public float bzT, bzStagger, bzMax; public int bzKills; public Koma lastHitter;   // 狂戦化: 残り時間・ふらつき・倒した数
+    public float strainSndT;
     public float evoG;   // 極大技用のゲージ（その試合でためた総量。通常の必殺で使っても減らない）
     public int tclass;   // 型の分類（0 なし・1 速度・2 攻撃・3 重量）。型のバランス調整用
     public float evoT, evoCd, slipT; public bool evoShield; public bool evo => evoT > 0f;   // 極大技（ゲージ5本）の効果が続いている間
@@ -470,6 +471,7 @@ public class Koma
         spinner.localRotation = Quaternion.Euler(0, left ? -spinAngle : spinAngle, 0);
         wobblePhase += dt * Mathf.Lerp(2f, 11f, 1 - sr);   // 回転が落ちるほど首振り（歳差）が大きく・速くなる
         float wob = alive ? Mathf.Lerp(0f, 30f, Mathf.Pow(1 - sr, 1.9f)) : 0;
+        if (alive && pbm2 > 0f && pb2 < pbm2 * 0.6f && pb2 >= pbm2 * 0.3f) wob = Mathf.Max(wob, 5f + Mathf.Sin(Time.time * 30f) * 1.5f);
         if (alive && pbm2 > 0f && pb2 < pbm2 * 0.3f) wob = Mathf.Max(wob, Mathf.Lerp(18f, 6f, pb2 / (pbm2 * 0.3f)) + Mathf.Sin(Time.time * 40f) * 3f);   // 軸が壊れかけ: ふらつく
         if (down)
         {
