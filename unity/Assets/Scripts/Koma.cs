@@ -91,6 +91,7 @@ public class Koma
     // WASD 2回押しの傾け（2026-11-27 本人「二回連続クリックしたら意図的にその方向に角度をつけれるように」）: 残り時間・待ち・向き
     public float leanT, leanCd; public Vector3 leanDir;
     public float clingT, clingCd, clingWin, cpuSaveAt; public bool clingHit; public Vector3 clingAt, clingOut;
+    public float stillGain, stillT, bsT, lastTakenT = -99f; public int brkSeen; public bool kongoDone;
     public bool rage, gutsUsed, guard, rescueSet, wasAir; public int stampN, hitsTaken; public Koma stampBy; public Vector3 rescue;
     Transform frostShell, iceTail, iceHead, anchorRing, anchorGlowRing, anchorCrack, anchorCrackGlow; Material anchorCrackGlowMat; static Mesh anchorCrackGlowMesh; Material frostMat, tailMat, headMat, anchorMat, anchorGlowMat, anchorCrackMat;
     static Mesh anchorCrackMesh; static int anchorCrackSegs;
@@ -423,7 +424,7 @@ public class Koma
         leanT = 0; leanCd = 0; dashBrakeT = 0; recoverUsed = false; braceHold = false; braceT = 0; braceFxT = 0; dashGuardT = 0;
         anchorT = 0; frostT = 0; arrowT = 0; arrowDashT = 0; arrowRings = 0; chainTo = null; chainFrom = null; chainT = 0; chainSwing = 0; thrownT = 0; lsPow = 0;
         clingT = 0; clingCd = 0; clingHit = false; cpuSaveAt = -1;
-        rage = false; gutsUsed = false; guard = false; rescueSet = false; wasAir = false; stampN = 0; stampBy = null; hitsTaken = 0; pasCd = 0; st.atk = baseAtk;
+        stillGain = 0; stillT = 0; bsT = 0; lastTakenT = -99f; brkSeen = 0; kongoDone = false; rage = false; gutsUsed = false; guard = false; rescueSet = false; wasAir = false; stampN = 0; stampBy = null; hitsTaken = 0; pasCd = 0; st.atk = baseAtk;
         root.SetActive(true);
         root.transform.position = pos;
         trail.Clear();

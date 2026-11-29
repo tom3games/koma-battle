@@ -101,7 +101,7 @@ public partial class KomaBoot
     {
         if (!k.alive || phase != "fight" || pct <= 0f || k.pbm2 <= 0f || k.pb2 <= 0f) return;
         float mul = Mathf.Clamp(2.0f - k.st.mass, 0.6f, 1.4f) * (k.isPlayer && !autoPlayer ? 1f : StrainCpuMul);
-        float amt = k.pbm2 * pct * 0.01f * mul * StrainScale;
+        float amt = k.pbm2 * pct * 0.01f * mul * StrainScale * (k.pas == 11 ? 0.5f : 1f);
         PartWear(k, 2, amt);
         if (amt >= k.pbm2 * 0.008f && fightT - k.strainSndT > 0.35f && k.alive) { k.strainSndT = fightT; EmitEv("strain", k, pct); }   // 削れた瞬間の小さな「ジャリッ」
     }
@@ -109,7 +109,7 @@ public partial class KomaBoot
     {
         if (!k.alive || phase != "fight" || k.pb2 <= 0f) return;
         float mul = Mathf.Clamp(2.0f - k.st.mass, 0.6f, 1.4f) * (k.isPlayer && !autoPlayer ? 1f : 0.7f);
-        k.pb2 = Mathf.Max(0f, k.pb2 - k.pbm2 * pctPerSec * 0.01f * mul * StrainScale * dt);   // 長押しは少しずつ（音・火花なし）
+        k.pb2 = Mathf.Max(0f, k.pb2 - k.pbm2 * pctPerSec * 0.01f * mul * StrainScale * (k.pas == 11 ? 0.5f : 1f) * dt);   // 長押しは少しずつ（音・火花なし）
         if (k.pb2 <= 0f) { k.pb2 = 0.0001f; PartWear(k, 2, 1f); }   // 折れた（KO まで PartWear が処理）
     }
 }

@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &1013139374
+--- !u!1 &210758145
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1013139376}
-  - component: {fileID: 1013139375}
+  - component: {fileID: 210758147}
+  - component: {fileID: 210758146}
   m_Layer: 0
   m_Name: KomaBoot
   m_TagString: Untagged
@@ -136,13 +136,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1013139375
+--- !u!114 &210758146
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1013139374}
+  m_GameObject: {fileID: 210758145}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cbf9e5f9d0d5f40799c8f01ce95ad4d0, type: 3}
@@ -169,14 +169,14 @@ MonoBehaviour:
   RecenterHalf: 1
   EvoCapV: 600
   EvoGainMul: 4
-  EvoMaxRate: 6.7
---- !u!4 &1013139376
+  EvoMaxRate: 8
+--- !u!4 &210758147
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1013139374}
+  m_GameObject: {fileID: 210758145}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -189,4 +189,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1013139376}
+  - {fileID: 210758147}

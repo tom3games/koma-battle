@@ -529,3 +529,4 @@ body.bzevo #bzGlow{box-shadow:inset 0 0 110px 26px rgba(60,0,70,.9),inset 0 0 60
 #tEvo{position:absolute;left:10%;right:10%;bottom:-9px;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden;pointer-events:none}
 #tEvo::after{content:"";display:block;height:100%;width:calc(var(--eg,0) * 100%);background:linear-gradient(90deg,#7a3ce0,#f0b93a)}
 #tSpBtn.evo #tEvo::after{background:#fff}
+#detail em.evo small{display:block;opacity:.85;font-size:11px;margin-top:2px}

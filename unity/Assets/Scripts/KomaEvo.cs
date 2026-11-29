@@ -13,7 +13,9 @@ public partial class KomaBoot
     public float EvoCap => EvoCapV;
     public float EvoGainMul = 4f;   // 極大ゲージは通常の2倍の速さでたまる（通常の必殺を撃つたびに必要量が引かれるので、撃ちながらでも少しずつ増える）
     // 2026-11-29 本人「極大技は最短でも1分半はかけて欲しい」: どんなに当て続けても、極大ゲージは「試合の経過秒 × EvoMaxRate」までしかたまらない（満タン 600 ÷ 6.7 ≒ 90秒以降）
-    public float EvoMaxRate = 6.7f; bool evoTest;
+    // 極大技の最短秒数はここ1か所（変えたら ui.js の EVO_MIN_SEC も同じ数にする）
+    public const float EvoMinSec = 75f;
+    public float EvoMaxRate = 600f / EvoMinSec; bool evoTest;   // 満タン 600 ÷ 最短秒数
     void GainG(Koma k, float amt)
     {
         k.gauge = Mathf.Min(GaugeCap, k.gauge + amt);

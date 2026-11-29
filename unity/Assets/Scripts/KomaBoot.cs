@@ -187,7 +187,7 @@ public partial class KomaBoot : MonoBehaviour
                 if (nums.Length >= 3) { pTop = (int)N(0); pCore = (int)N(1); pLeg = (int)N(2); player.Rebuild(pTop, pCore, pLeg, mats, pLeft); if (pLeft) { player.spinMax *= LeftSpinMul; player.spin = player.spinMax; } }   // 2026-11-28 本人「左回転強すぎ。自分の回転数のデフォが少し下がるように」: 左回転を選んだ自分だけ回転の総量を下げる（割合の判定はそのまま）
                 if (nums.Length >= 4) nCpu = Mathf.Clamp((int)N(3), 1, 3);
                 if (nums.Length >= 5) pSp = Mathf.Clamp((int)N(4), 0, 10);
-                player.sp = pSp; player.pas = Mathf.Clamp(pPas, -1, 7);
+                player.sp = pSp; player.pas = Mathf.Clamp(pPas, -1, 13);
                 StartMatch();
                 break;
             case "auto": autoPlayer = N(0) > 0; break;
@@ -217,7 +217,8 @@ public partial class KomaBoot : MonoBehaviour
             case "assist": assistOn = N(0) > 0; break;
             case "strike": SpawnStrike(komas[(int)N(1)], komas[(int)N(0)]); break;   // 検査用: 雷（0=標的 1=撃つ側）
             case "guard": komas[(int)N(1)].guard = N(0) > 0; break;
-            case "setpas": komas[(int)N(1)].pas = (int)N(0); break;
+            case "setpas": komas[(int)N(1)].pas = (int)N(0); komas[(int)N(1)].kongoDone = false; komas[(int)N(1)].pasCd = 0; break;
+            case "settaken": komas[(int)N(0)].lastTakenT = fightT - N(1); break;   // 検査用: 弾かれてから N 秒たった扱い（反撃の牙）
             case "cpuoff": cpuOff = N(0) > 0; break;
             case "inmv": testMoveOn = nums.Length >= 2; testMove = new Vector2(N(0), N(1)); break;   // 検査用: 自分の入力を世界の向きで固定（引数なしで解除）
             case "debugstate": debugState = N(0) > 0; break;
@@ -324,7 +325,7 @@ public partial class KomaBoot : MonoBehaviour
             var k = komas[i];
             if (i >= n) { k.root.SetActive(false); k.alive = false; continue; }
             if (i > 0 && practice) { /* 練習: ダミーは PracticeSetup で固定の装備 */ }
-            else if (i > 0) { k.Rebuild(rng.Next(Parts.Count), rng.Next(Parts.Count), rng.Next(Parts.Count), mats, rng.NextDouble() < 0.25); k.sp = cpuSpMode >= 0 ? cpuSpMode : rng.Next(11); k.pas = cpuPasMode == -2 ? (rng.NextDouble() < 0.5 ? rng.Next(8) : -1) : cpuPasMode; }
+            else if (i > 0) { k.Rebuild(rng.Next(Parts.Count), rng.Next(Parts.Count), rng.Next(Parts.Count), mats, rng.NextDouble() < 0.25); k.sp = cpuSpMode >= 0 ? cpuSpMode : rng.Next(11); k.pas = cpuPasMode == -2 ? (rng.NextDouble() < 0.5 ? rng.Next(14) : -1) : cpuPasMode; }
             float ang = -Mathf.PI / 2 + Mathf.PI / 8 + i * Mathf.PI * 2 / n;
             float r = 11f;
             float x = Mathf.Cos(ang) * r, z = Mathf.Sin(ang) * r;
@@ -736,7 +737,7 @@ public partial class KomaBoot : MonoBehaviour
         return 99f;
     }
     // 左クリックの連打で出し続けられないよう、ダッシュと急降下で同じ待ち時間を使う
-    const float DashCdBase = 1.3f;
+    const float DashCdBase = 1.0f;
     // 2026-11-28 本人「ダッシュの距離短くして」: 出だしの速さ（19）は変えず、続く時間を 0.32→DashSec に、速さの上限へ戻す減速を 3.2→DashBrake に
     const float DashSec = 0.2f, DashBrake = 6f, DashCoastBrake = 3.0f, DashCoastSec = 0.6f;
 
@@ -790,7 +791,7 @@ public partial class KomaBoot : MonoBehaviour
             // 2026-11-28 本人「ダッシュで場外になるのもやめて」: 狙いの向きで縁（床の終わり・穴）までを測り、その手前で止まる（自分の勢いだけ守る）
             k.dashFrom = k.pos; k.dashDirG = dir; k.dashStop = DashReach(k.pos, dir); k.dashGuardT = DashSec + 1.4f;
             k.dashT = DashSec; k.dashBrakeT = DashSec + DashCoastSec; k.dashCd = DashCdBase * k.st.dashCd;
-            k.spin -= 1.2f; k.dashes++; k.lossDash += 1.2f;
+            k.spin -= 0.8f; k.dashes++; k.lossDash += 0.8f;
             EmitEv("dash", k, 0);
             Dust(k.pos, 10);
             if (k.pas == 6) SpawnClone(k);
@@ -814,7 +815,7 @@ public partial class KomaBoot : MonoBehaviour
                 if (stickDash) { Vector3 tf = o.pos - k.pos, af = aim - k.pos; tf.y = 0; af.y = 0; if (Vector3.Angle(tf, af) > 30f) continue; }
                 if (dd.sqrMagnitude < bd) { bd = dd.sqrMagnitude; k.diveTarget = o.idx; }
             }
-            k.dashT = 0.5f; k.dashCd = DashCdBase * k.st.dashCd; k.spin -= 1.4f; k.dashes++; k.lossDash += 1.4f;
+            k.dashT = 0.5f; k.dashCd = DashCdBase * k.st.dashCd; k.spin -= 1.0f; k.dashes++; k.lossDash += 1.0f;
             EmitEv("dive", k, 0);
         }
     }
@@ -1074,6 +1075,7 @@ public partial class KomaBoot : MonoBehaviour
         k.spin = Mathf.Min(k.spinMax, k.spin + k.spinMax * 0.04f);
         Spark(k.clingAt + Vector3.up * 0.3f, inD + Vector3.up, 70, 1.6f); Wave(k.clingAt, 4f); Pulse(k.clingAt, new Color(1f, 0.8f, 0.4f), 10f, 12f);
         EmitEv("save", k, 0);
+        if (k.pas == 9) { k.bsT = 3f; k.pasCd = 0; PasEvent(k, 9); Pulse(k.pos, PasColors[9], 8f, 14f); }
         if (k.isPlayer) shake = Mathf.Max(shake, 0.45f);
     }
 
@@ -1498,6 +1500,17 @@ public partial class KomaBoot : MonoBehaviour
         if (to.shieldT > 0) dmg *= 0.2f; if (to.anchorT > 0) dmg *= 0.35f; if (to.specialPhase == 30) dmg *= 0.4f; if (to.chainTo != null) dmg *= 0.5f;
         dmg *= TypeTake[Mathf.Clamp(Arena.Stage, 0, 2), to.tclass] * StageDmg[Mathf.Clamp(Arena.Stage, 0, 2)];   // 型ごとの受けるダメージの補正（CPU 同士で測って合わせる）
         dmg *= BzAtk(from, 1f);
+        if (from.pas == 10 && from.alive)   // 反撃の牙: 弾かれた直後0.5秒以内に当て返すと2倍（同時の衝突では働かない）
+        {
+            float dtk = fightT - from.lastTakenT;
+            if (dtk >= 0.08f && dtk <= 0.5f) { dmg *= 2f; from.lastTakenT = -99f; from.pasCd = 0; PasEvent(from, 10); Pulse(from.pos, PasColors[10], 7f, 14f); Spark(to.Center, Vector3.up, 50, 1.4f); PasFx(from, 0); }
+        }
+        if (from.pas == 12 && from.alive)   // 弱肉強食: 回転が一番少ない相手に当てると +20%
+        {
+            bool lowest = true; foreach (var o in komas) { if (o == from || o == to || !o.alive || !o.root.activeSelf) continue; if (o.spin < to.spin) { lowest = false; break; } }
+            if (lowest) { dmg *= 1.2f; if (from.pasCd <= 0) { PasEvent(from, 12); Pulse(to.pos, PasColors[12], 5f, 12f); } }
+        }
+        to.lastTakenT = fightT;
         if (trailT[to.idx] > 0) dmg *= 0.8f;   // ソニック・トレイル中は受けるダメージが2割減る
         to.lastHitter = from;
         to.spin -= dmg; to.lossHit += dmg; to.lastHitT = fightT;

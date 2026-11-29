@@ -27,16 +27,16 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       { n: '左回転', d: '逆回り', f: '右回りの相手へ与える削りが12%増える。', x: '' } ] },
     { key: 'sp', name: '必殺', parts: [
       { n: 'メテオ・ジャッジメント', d: '真上から落下', f: '真上から落ちて衝撃波が広がる。撃っている間はダッシュできない。', x: '' },
-      { n: 'テンペスト・ヴォルテックス', d: '竜巻で巻き上げ', f: '竜巻で相手を巻き上げ、最後に吹き飛ばす。竜巻の3.5秒は必殺を撃てない。', x: '' },
+      { n: 'テンペスト・ヴォルテックス', d: '竜巻で巻き上げ', f: '竜巻で相手を巻き上げ、最後に吹き飛ばす。竜巻の間は必殺を撃てない。', x: '' },
       { n: 'ファントム・レイド', d: '3連続の突進', f: '近い相手へ3回続けて突進する。突進の間はダッシュできない。', x: '' },
-      { n: 'イージス・リバース', d: '盾で弾き返す', f: '3秒の盾。触れた相手を弾き、回転が戻る。盾の間は必殺を撃てない。', x: '' },
-      { n: 'グラビティ・アンカー', d: '重くなって動かない', f: '5秒、重くなって動かず、当てた側が弾かれる。その間は必殺を撃てない。', x: '' },
-      { n: 'ラスト・スパイラル', d: 'ピンチの逆転の一撃', f: '回転3割未満で撃てる。少ないほど威力が上がる。撃つ前に0.5秒止まる。', x: '' },
+      { n: 'イージス・リバース', d: '盾で弾き返す', f: '盾で触れた相手を弾き、回転が戻る。盾の間は必殺を撃てない。', x: '' },
+      { n: 'グラビティ・アンカー', d: '重くなって動かない', f: '重くなって動かず、当てた側が弾かれる。その間は必殺を撃てない。', x: '' },
+      { n: 'ラスト・スパイラル', d: 'ピンチの逆転の一撃', f: '回転3割未満で撃てる。少ないほど威力が上がる。撃つ前に一瞬止まる。', x: '' },
       { n: 'グレイシャル・アロー', d: '氷の矢で突進', f: '氷の矢で突進し、当たった相手が凍る。突進の間はダッシュできない。', x: '' },
       { n: 'チェイン・バインド', d: '鎖で振り回して投げる', f: '近い相手と鎖でつながり、振り回して投げる。つながる間は必殺を撃てない。', x: '' },
-      { n: 'ソニック・トレイル', d: '光の軌跡で削る', f: '5秒、通った道の光の帯が相手を削り弾く。', x: '' },
-      { n: 'ファントム・ミラージュ', d: '光の分身が2体', f: '6秒、光の分身が2体ついて相手に当たる。', x: '' },
-      { n: '狂戦化', d: '暴走して戦う', f: '回転5割未満で8秒暴走。速さと攻撃が上がるが操作が効きにくい。終わると回転5%で3秒ふらつく。', x: '' } ] },
+      { n: 'ソニック・トレイル', d: '光の軌跡で削る', f: '通った道の光の帯が相手を削り弾く。', x: '' },
+      { n: 'ファントム・ミラージュ', d: '光の分身が2体', f: '光の分身が2体ついて相手に当たる。', x: '' },
+      { n: '狂戦化', d: '暴走して戦う', f: '回転5割未満で暴走。速さと攻撃が上がるが操作が効きにくい。終わると回転が大きく落ちてふらつく。', x: '' } ] },
     { key: 'pas', name: 'パッシブ', parts: [
       { n: 'なし', d: 'なし', f: 'パッシブを付けない。', x: '' },
       { n: '逆鱗', d: 'ピンチで強化', f: '回転3割未満で攻撃が25%上がる。', x: '' },
@@ -46,20 +46,27 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       { n: '不屈', d: '1度だけ復活', f: '回転0で1度だけ回転15%で復活。場外では働かない。', x: '' },
       { n: '紅蓮の轍', d: '炎の跡', f: '通った跡に炎が残り、踏んだ相手を削る。', x: '' },
       { n: '影分身', d: '残像で弾く', f: 'ダッシュ後の残像が触れた相手を弾く。', x: '' },
-      { n: '黒鉄の盾', d: '次の1発を無効', f: '3回被弾するたび、次の1発を無効にして砕ける。', x: '' } ] },
+      { n: '黒鉄の盾', d: '次の1発を無効', f: '3回被弾するたび、次の1発を無効にして砕ける。', x: '' },
+      { n: '砕刃の誓い', d: '欠けるほど攻撃', f: 'パーツが欠けるたび攻撃+10%（最大3回）。欠けた分、守りは薄いまま。', x: '' },
+      { n: '背水の陣', d: '縁から戻って強化', f: '縁の引っかかりから戻ると、しばらく攻撃と速さが上がる。戻り損ねたら落ちる。', x: '' },
+      { n: '反撃の牙', d: '当て返しで2倍', f: '弾かれた直後に当て返すと威力2倍。自分から仕掛けた時は効果なし。', x: '' },
+      { n: '金剛軸', d: '軸が丈夫', f: '軸の削れが半分。少し重くなり、速さが10%下がる。', x: '' },
+      { n: '弱肉強食', d: '弱った相手を狙う', f: '回転が一番少ない相手へ与える削りが20%増える。元気な相手には何もない。', x: '' },
+      { n: '明鏡止水', d: '静かに回る', f: 'ほとんど動かず回っている間、回転が少しずつ戻る（5割まで・1試合で最大20%・ゲージは増えない）。動くと止まる。', x: '' } ] },
   ]
   const NAMES = ['あなた', 'クリムゾン・ガルム', 'アイアン・ゴーレム', 'ミラージュ・ヴァイパー']
   const COLORS = ['#c8432f', '#3d6aa8', '#5f8a4e', '#b8902e']
-  const PAS_RGB = ['255,40,30', '255,220,110', '100,255,150', '180,90,255', '255,255,255', '255,130,30', '100,150,255', '100,230,255']
-  const PAS_HEX = ['#ff2a22', '#ffdc6e', '#64ff96', '#b45aff', '#ffffff', '#ff821e', '#6496ff', '#64e6ff']
+  const PAS_RGB = ['255,40,30', '255,220,110', '100,255,150', '180,90,255', '255,255,255', '255,130,30', '100,150,255', '100,230,255', '255,210,64', '255,102,140', '255,153,38', '191,204,230', '153,38,51', '128,217,255']
+  const PAS_HEX = ['#ff2a22', '#ffdc6e', '#64ff96', '#b45aff', '#ffffff', '#ff821e', '#6496ff', '#64e6ff', '#ffd240', '#ff668c', '#ff9926', '#bfcce6', '#992633', '#80d9ff']
   // 必殺ごとに要るゲージ（0〜100）。強い技ほど多い。Unity の SpNeed と同じ並び
   const SP_NEED = [90, 100, 70, 80, 85, 70, 100, 80, 75, 90, 85]
   SLOTS.find(x => x.key === 'sp').parts.forEach((p, i) => { p.x = (p.x ? p.x + '　' : '') + `必要ゲージ${SP_NEED[i]}%` })
   // 極大技（ゲージ5本・長押し）。n = 漢字の名前、r = ルビ（読み）。元の効果を全部残して、範囲・時間・威力を上げ、技ごとの追加効果がつく
+  const EVO_MIN_SEC = 75   // 画面には出さない。最短秒数の正本は Unity の KomaEvo.cs EvoMinSec
   const EVO = [
     { n: '滅星墜獄', r: 'アポカリプス・メテオ', f: '着地点に岩が突き上がり、相手が大きく飛ぶ。' },
     { n: '嵐帝雷神', r: 'テンペスト・ゼウス', f: '竜巻の間、周りに雷が落ち続ける。' },
-    { n: '六幻残影', r: 'ファントム・ヘキサ', f: '突進が6回。残像が1秒残る。' },
+    { n: '六幻残影', r: 'ファントム・ヘキサ', f: '突進が6回。残像が残る。' },
     { n: '金剛三重盾', r: 'イージス・トリニティ', f: '三重の盾が攻撃を跳ね返し、最後に砕ける。' },
     { n: '重界領域', r: 'グラビティ・ドミニオン', f: '足元の領域に入った相手の動きが鈍る。' },
     { n: '終焉螺旋', r: 'ラスト・エクリプス', f: '威力1.5倍の赤黒い渦。' },
@@ -67,7 +74,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     { n: '双鎖地獄', r: 'チェイン・ケルベロス', f: '2体をつないで振り回す。' },
     { n: '光速残響', r: 'ソニック・ゼロ', f: '太く長い光の帯を残す。' },
     { n: '四重幻影', r: 'ミラージュ・クアッド', f: '光の分身が4体になる。' },
-    { n: '終焉狂神', r: 'ラグナ・ベルセルク', f: '25秒暴走。通った跡に爪痕が残る。終わると回転5%で2秒ふらつく（倒した数で最大20%）。' },
+    { n: '終焉狂神', r: 'ラグナ・ベルセルク', f: '長く暴走。通った跡に爪痕が残る。終わると回転が大きく落ちてふらつく（倒した数だけ少し戻る）。' },
   ]
   const RUBY = { 10: 'ベルセルク・ドライブ' }   // 通常の必殺で漢字名のもののルビ
   const rubyHtml = (n, r) => `<ruby>${n}<rt>${r}</rt></ruby>`
@@ -78,7 +85,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   // パーツの横からの絵（自前の SVG・金属の灰と塗装の色）
   const cM = '#9aa1ab', cMD = '#555b64', cP = '#b8402e', cR = '#1c1e22', cB = '#b08a4a'
   const ART = {
-    pas: [`<circle cx="40" cy="20" r="12" fill="none" stroke="#8a8f98" stroke-width="3" stroke-dasharray="4 4"/>`].concat(['#ff2a22', '#ffdc6e', '#64ff96', '#b45aff', '#ffffff', '#ff821e', '#6496ff', '#64e6ff'].map(c => `<circle cx="40" cy="20" r="15" fill="none" stroke="${c}" stroke-width="2.5" opacity=".6"/><circle cx="40" cy="20" r="8" fill="${c}"/><path d="M40 2v7M40 31v7M22 20h7M51 20h7" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`)),
+    pas: [`<circle cx="40" cy="20" r="12" fill="none" stroke="#8a8f98" stroke-width="3" stroke-dasharray="4 4"/>`].concat(['#ff2a22', '#ffdc6e', '#64ff96', '#b45aff', '#ffffff', '#ff821e', '#6496ff', '#64e6ff', '#ffd240', '#ff668c', '#ff9926', '#bfcce6', '#992633', '#80d9ff'].map(c => `<circle cx="40" cy="20" r="15" fill="none" stroke="${c}" stroke-width="2.5" opacity=".6"/><circle cx="40" cy="20" r="8" fill="${c}"/><path d="M40 2v7M40 31v7M22 20h7M51 20h7" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`)),
     dir: [
       `<path d="M40 6a14 14 0 1 1-12 21" fill="none" stroke="#d9a441" stroke-width="4" stroke-linecap="round"/><path d="M22 24l5 8 8-5z" fill="#d9a441"/>`,
       `<path d="M40 6a14 14 0 1 0 12 21" fill="none" stroke="#2fd6c0" stroke-width="4" stroke-linecap="round"/><path d="M58 24l-5 8-8-5z" fill="#2fd6c0"/>`],
@@ -132,7 +139,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const LV_XP = [0, 80, 200, 360, 560, 800, 1100, 1400, 1700, 2000]   // そのレベルに届く累計の経験値
   const MAXLV = LV_XP.length
   // レベルで解放される物（[段の名前, 何番目]）。Lv1 では右回転・必殺は1つ・パーツは一部だけ
-  const UNLOCKS = { 2: [['dir', 1]], 3: [['sp', 1], ['pas', 1]], 4: [['top', 4], ['leg', 3], ['pas', 2], ['sp', 4]], 5: [['sp', 2], ['pas', 3]], 6: [['core', 3], ['core', 4], ['pas', 4], ['sp', 5]], 7: [['sp', 3], ['pas', 5], ['sp', 8]], 8: [['pas', 6], ['sp', 6], ['sp', 10]], 9: [['pas', 7], ['sp', 7]], 10: [['pas', 8], ['sp', 9]] }
+  const UNLOCKS = { 2: [['dir', 1]], 3: [['sp', 1], ['pas', 1]], 4: [['top', 4], ['leg', 3], ['pas', 2], ['sp', 4], ['pas', 12]], 5: [['sp', 2], ['pas', 3]], 6: [['core', 3], ['core', 4], ['pas', 4], ['sp', 5], ['pas', 11]], 7: [['sp', 3], ['pas', 5], ['sp', 8], ['pas', 10]], 8: [['pas', 6], ['sp', 6], ['sp', 10], ['pas', 9]], 9: [['pas', 7], ['sp', 7], ['pas', 13]], 10: [['pas', 8], ['sp', 9], ['pas', 14]] }
   const needLv = (key, i) => { for (const lv in UNLOCKS) if (UNLOCKS[lv].some(u => u[0] === key && u[1] === i)) return +lv; return 1 }
   const slotOf = key => SLOTS.find(x => x.key === key)
   const unlockName = ([k, i]) => k === 'dir' ? '左回転のコマ' : k === 'pas' ? `パッシブ「${slotOf(k).parts[i].n}」` : k === 'sp' ? `必殺「${slotOf(k).parts[i].n}」` : `${slotOf(k).name}パーツ「${slotOf(k).parts[i].n}」`
@@ -441,10 +448,19 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     return `${art}<div class="slot-txt"><b>${p.n}</b><small>${p.d}</small></div><i class="slot-no">${us.indexOf(i) + 1}/${us.length}</i>${locked ? `<i class="slot-lk">${LOCK_SVG}${locked}</i>` : ''}`
   }
   let lastSlot = 'top'
+  function fitSlotNames() {
+    document.querySelectorAll('.slot-txt b').forEach(b => {
+      b.style.whiteSpace = 'nowrap'; b.style.fontSize = ''; b.style.letterSpacing = ''
+      let fs = parseFloat(getComputedStyle(b).fontSize)
+      while (b.scrollWidth > b.clientWidth + 1 && fs > 8) { fs -= 0.5; b.style.fontSize = fs + 'px'; if (fs < 12) b.style.letterSpacing = '-.04em' }
+    })
+  }
   function renderDetail() {
+    requestAnimationFrame(fitSlotNames)
     const sl = slotOf(lastSlot), p = sl.parts[pick[lastSlot]]
     const ev = sl.key === 'sp' ? EVO[pick.sp] : null
-    $('detail').innerHTML = `<b>${sl.name}　${sl.key === 'sp' && RUBY[pick.sp] ? rubyHtml(p.n, RUBY[pick.sp]) : p.n}</b>${p.f}${p.x ? `<em>${p.x}</em>` : ''}${ev ? `<em class="evo">極大技（長押し・ゲージ満タンは試合開始から最短90秒）　${rubyHtml(ev.n, ev.r)}<br>${ev.f}</em>` : ''}`
+    $('detail').innerHTML = `<b>${sl.name}　${sl.key === 'sp' && RUBY[pick.sp] ? rubyHtml(p.n, RUBY[pick.sp]) : p.n}</b>${p.f}${p.x ? `<em>${p.x}</em>` : ''}${ev ? `<em class="evo">極大技（長押し・ゲージ満タンで撃てる）<br>${rubyHtml(ev.n, ev.r)}<br>${ev.f}</em>` : ''}`
+    const bb = $('detail').querySelector('b'); if (bb) { bb.style.whiteSpace = 'nowrap'; bb.style.fontSize = ''; let fs = parseFloat(getComputedStyle(bb).fontSize); while (bb.scrollWidth > bb.clientWidth + 1 && fs > 9) { fs -= 0.5; bb.style.fontSize = fs + 'px' } }
   }
   function buildSlots() {
     const box = $('slots'); box.innerHTML = ''

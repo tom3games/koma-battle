@@ -6,8 +6,10 @@ public partial class KomaBoot
 {
     static readonly Color[] PasColors = {
         new Color(1f, 0.12f, 0.1f), new Color(1f, 0.88f, 0.45f), new Color(0.4f, 1f, 0.6f), new Color(0.7f, 0.35f, 1f),
-        new Color(1f, 1f, 1f), new Color(1f, 0.5f, 0.12f), new Color(0.4f, 0.6f, 1f), new Color(0.4f, 0.9f, 1f) };
-    int cpuPasMode = -2;   // -2 ランダム（半分は持つ） -1 なし 0〜7 固定（検査用）
+        new Color(1f, 1f, 1f), new Color(1f, 0.5f, 0.12f), new Color(0.4f, 0.6f, 1f), new Color(0.4f, 0.9f, 1f),
+        new Color(1f, 0.82f, 0.25f), new Color(1f, 0.4f, 0.55f), new Color(1f, 0.6f, 0.15f), new Color(0.75f, 0.8f, 0.9f), new Color(0.6f, 0.15f, 0.2f), new Color(0.5f, 0.85f, 1f) };
+    const float StillCap = 0.2f;
+    int cpuPasMode = -2;   // -2 ランダム（半分は持つ） -1 なし 0〜13 固定（検査用）
 
     // 画面へ: 名前（自分の物だけ表示）
     void PasEvent(Koma k, int idx)
@@ -40,6 +42,43 @@ public partial class KomaBoot
                 if (air && !k.wasAir) { k.pasCd = Mathf.Min(k.pasCd, 0f); PasEvent(k, 1); Pulse(k.pos, PasColors[1], 5f, 12f); Spark(k.Center, Vector3.up, 24, 1f); }
                 if (air && Random.value < 0.5f) Spark(k.Center + new Vector3(Random.Range(-1.2f, 1.2f), 0.3f, Random.Range(-1.2f, 1.2f)), Vector3.up, 1, 0.5f);
                 k.wasAir = air;
+                break;
+            }
+            case 8:   // 砕刃の誓い: パーツが欠けるたびに攻撃+10%（最大3回）
+            {
+                int n = (k.bladeBroken ? 1 : 0) + (k.diskBroken ? 1 : 0) + (k.pbm2 > 0f && k.pb2 <= 0.001f ? 1 : 0);
+                if (n > k.brkSeen) { k.pasCd = 0; PasEvent(k, 8); Pulse(k.pos, PasColors[8], 6f, 14f); Spark(k.Center, Vector3.up, 40, 1.2f); }
+                k.brkSeen = n;
+                k.st.atk = k.baseAtk * (1f + 0.1f * Mathf.Min(3, n));
+                if (n > 0) k.SetAura(PasColors[8], 0.08f * n);
+                break;
+            }
+            case 9:   // 背水の陣: 縁の引っかかりから戻ると3秒、攻撃と速さ上昇
+            {
+                if (k.bsT > 0f) { k.bsT -= dt; k.SetAura(PasColors[9], 0.18f); }
+                k.st.atk = k.baseAtk * (k.bsT > 0f ? 1.25f : 1f);
+                break;
+            }
+            case 11:  // 金剛軸: 重く・遅くなる（軸の削れ半分は Strain 側）
+            {
+                if (!k.kongoDone) { k.kongoDone = true; k.st.mass *= 1.1f; k.st.speed *= 0.9f; k.pasCd = 0; PasEvent(k, 11); Pulse(k.pos, PasColors[11], 5f, 12f); }
+                break;
+            }
+            case 13:  // 明鏡止水: ほとんど動かず回っている間、回転が少しずつ戻る
+            {
+                Vector3 hv2 = new Vector3(k.vel.x, 0, k.vel.z);
+                if (k.grounded && hv2.magnitude < 1.5f && k.dashT <= 0f && k.specialPhase == 0)
+                {
+                    k.stillT += dt;
+                    if (k.stillT > 0.6f && k.SpinRatio < 0.5f && k.stillGain < k.spinMax * StillCap)   // 戻るのは回転が5割を超えるまで・1試合の合計は最大回転の20%まで
+                    {
+                        float g = Mathf.Min(k.spinMax * 0.004f * dt, k.spinMax * StillCap - k.stillGain);
+                        k.spin = Mathf.Min(k.spinMax, k.spin + g); k.stillGain += g;
+                        k.SetAura(PasColors[13], 0.12f);
+                        if (k.pasCd <= 0) { PasEvent(k, 13); Pulse(k.pos, PasColors[13], 4f, 10f); }
+                    }
+                }
+                else k.stillT = 0f;
                 break;
             }
             case 5:
