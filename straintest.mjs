@@ -34,7 +34,8 @@ const normal = await run('1,2,0', 'normal_heavy', false); console.log(JSON.strin
 ok(normal.残り軸 > 0.8, `普通に動いても軸はほとんど削れない (残り ${normal.残り軸} / ${normal.経過}秒)`)
 const rows = []
 for (const [parts, label] of [['1,2,0', 'abuse_heavy'], ['3,4,4', 'abuse_mid'], ['2,1,3', 'abuse_speed']]) { const r = await run(parts, label, true); rows.push(r); console.log(JSON.stringify(r)) }
-ok(rows.every(r => r.broke === null || r.broke >= 70), `無茶を続けても 70秒より前には折れない（${rows.map(r => r.label + ':折れ' + r.broke + '/残り' + r.残り軸).join(' ')}）`)
-ok(rows[0].残り軸 > rows[1].残り軸 && rows[1].残り軸 > rows[2].残り軸, '重量型は軸が丈夫・速度型は削れやすい（80秒後の残り 重量>中>速度）')
+ok(rows.every(r => r.broke === null || r.broke >= 50), `無茶を続けても 50秒より前には折れない（2026-11-30 削れ 0.6→0.8 で速度型は約60秒）（${rows.map(r => r.label + ':折れ' + r.broke + '/残り' + r.残り軸).join(' ')}）`)
+const life = r => r.broke ?? (80 + r.残り軸 * 100)   // 折れた秒、折れなければ 80 に残りを足す（大きいほど丈夫）
+ok(life(rows[0]) > life(rows[1]) && life(rows[1]) > life(rows[2]), '重量型は軸が丈夫・速度型は削れやすい（折れるまでの長さ 重量>中>速度）')
 ok(rows[2].残り軸 < 0.4, '無茶を続けると軸がかなり削れる（速度型）')
 console.log(NG.length ? 'NG ' + NG.length : 'ALL OK'); process.exit(NG.length ? 1 : 0)
