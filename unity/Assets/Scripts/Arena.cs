@@ -49,7 +49,7 @@ public static class Arena
         "すり鉢の中で当て合う。終盤は外から床が落ち、内側の床にヒビ",
         "中央が盛り上がった丘・縁に切れ目と氷の帯。終盤は外から床が落ちる",
         "床が回る・内と外で向きが逆・縁に壁なし。終盤は外から床が落ちる",
-        "縁に壁なし・外ほど急な坂・床は崩れない。光る矢印の板を踏むと矢印の向きへ加速" };   // 「。」で改行して出す
+        "縁に壁なし・外ほど急な坂・床は崩れない" };   // 「。」で改行して出す
     // メビウス・アリーナ（Stage 3）: 半径はボウルの 0.8 倍。真ん中は広くゆるやか、外の3割で一気に立ち上がる。縁の外は場外
     public const float R3 = 18f, M3In = 1.0f, M3Wall = 6.0f, M3WallFrom = 0.62f, M3Ramp = 0.3f;   // 2026-11-30 本人「縁をもっと深く・高く」: 縁 4.7→7.0（壁 3.7→6.0・坂の始まり 7割→6.2割）
     public static float RNow => Stage == 3 ? R3 : R;          // 今のステージの床の半径（CPU の端の判定・カメラ用）
@@ -598,9 +598,11 @@ public static class Arena
             }
     }
     // (x,z) が載っている加速板の番号（なければ -1）
+    // 2026-11-30 本人「メビウス・アリーナの加速板消して」: 作りは残して出さない・効かない（戻す時は true）
+    public const bool SpadOn = false;
     public static int SpeedPadAt(float x, float z)
     {
-        if (Stage != 3) return -1;
+        if (Stage != 3 || !SpadOn) return -1;
         for (int i = 0; i < SpadPos.Length; i++)
         {
             Vector2 d = new Vector2(x, z) - SpadPos[i], f = SpadDir[i];
@@ -727,7 +729,7 @@ public static class Arena
         TurnAngle = 0f; if (turnRoot) turnRoot.localRotation = Quaternion.identity; if (turnIn) turnIn.localRotation = Quaternion.identity;
         foreach (var g in arcObjs) g.SetActive(st == 0);
         foreach (var g in iceObjs) g.SetActive(st == 1);
-        foreach (var g in spadObjs) g.SetActive(st == 3);
+        foreach (var g in spadObjs) g.SetActive(st == 3 && SpadOn);
         ApplyStage3Parts();
         if (pitWall) pitWall.SetActive(false);
         CollapseR = cr0; PitR = pr0; secMask = sm0;

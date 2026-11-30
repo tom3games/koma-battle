@@ -227,7 +227,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         send(camFor())
         fightBtn()
         break
-      case 'stage': { const t = $('stageTag'); $('stageName').textContent = practice ? '練習場' : (m.name || ''); $('stageDesc').textContent = practice ? '' : (m.desc || '').split('。').filter(Boolean).join('\n'); KB.stage = m.p | 0; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); document.body.classList.add('stage-intro'); setTimeout(() => document.body.classList.remove('stage-intro'), 2600); break }
+      case 'stage': { const t = $('stageTag'); $('stageName').textContent = practice ? '練習場' : (m.name || ''); $('stageDesc').textContent = ''; /* 2026-11-30 本人「ステージの説明は出さないで」 */ KB.stage = m.p | 0; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); document.body.classList.add('stage-intro'); setTimeout(() => document.body.classList.remove('stage-intro'), 2600); break }
       case 'count': document.body.classList.remove('stage-intro'); Snd.rate('bgm', 1); countdown(String(m.n), false); Snd.play('tick', { vol: 0.5 }); break
       case 'go':
         countdown('勝負', true); Snd.play('go', { vol: 0.8 })

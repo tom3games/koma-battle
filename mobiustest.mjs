@@ -31,7 +31,7 @@ await begin()
 const a = await arena()
 ok(a.stage === ST && a.built === ST, `ステージ番号 ${a.stage}/${a.built}`)
 ok(a.bad === 0, `床の頂点のずれ ${a.bad}/${a.verts}`)
-ok(a.spad === a.spadN && a.spadN === 18, `加速板（線2＋土台8＋光8）${a.spad}/${a.spadN}`)
+ok(a.spad === 0, `加速板は出ていない（2026-11-30 本人「消して」）${a.spad}/${a.spadN}`)
 ok(a.pOn === a.pWant && a.pWant === 16, `床の破片（外の2輪は出さない）${a.pOn}/${a.pWant}`)
 ok(a.base === 0 && a.arc === 0 && a.ice === 0 && a.turn === 0, `ほかのステージの物が出ていない base${a.base} arc${a.arc} ice${a.ice} turn${a.turn}`)
 ok(a.bgOK === 1 && a.mat === 1, `背景の色${a.bgOK}・床の材質${a.mat}`)
@@ -66,7 +66,7 @@ m = await me()
 const ko = await p.evaluate(() => KB.events.filter(e => e.k === 'ko' && e.i === 0).pop())
 ok(m.a === 0 && ko && (ko.why === 'out' || ko.p === 'out' || JSON.stringify(ko).includes('out')), `速く登ると縁から飛び出して場外 ${ko ? JSON.stringify(ko).slice(0, 120) : 'KO なし'}`)
 
-// 3. 加速板の効き・同じ板の1秒の間
+// 3. 加速板は消した（2026-11-30）: 元の板の場所を通っても何も起きない
 await begin()
 const pads = await p.evaluate(() => KB.spadInfo || null)
 // 1枚目（腕A: 90度・半径12.2、矢印は次の板へ）。手前 2.2m から矢印の向きに 3m/秒 で入る
@@ -78,16 +78,8 @@ await p.evaluate(() => { KB.events.length = 0 })
 let vmax = 0, tHit = -1; const t0 = Date.now(); const tg0 = (await p.evaluate(() => KB.state.tm)) + 1.5
 while ((await p.evaluate(() => KB.state.tm)) < tg0 && Date.now() - t0 < 60000) { const s = await me(); const v = Math.hypot(s.vx, s.vz); if (v > vmax) vmax = v; if (tHit < 0 && await p.evaluate(() => KB.events.some(e => e.k === 'spad' && e.i === 0))) tHit = Date.now() - t0; await wait(30) }
 const hits = await p.evaluate(() => KB.events.filter(e => e.k === 'spad' && e.i === 0))
-ok(hits.length >= 1 && hits[0].p === 0, `1枚目を踏んだ（${hits.map(h => h.p).join(',')}）`)
-ok(vmax > 8.5, `踏むと矢印の向きに速くなる（最高 ${vmax.toFixed(1)} m/秒・入る時 3）`)
-// 同じ板の上に置き直す（0.6秒後）→ 効かない。1.5秒後 → 効く
-await begin()
-const n0 = () => p.evaluate(() => KB.events.filter(e => e.k === 'spad' && e.i === 0 && e.p === 0).length)
-const place = () => send(p, `tp|${P0[0]},0.6,${P0[1]},0,0,0`)
-await place(); await gwait(0.45); const c1 = await n0()
-await place(); await gwait(0.45); const c2 = await n0()
-await gwait(0.5); await place(); await gwait(0.5); const c3 = await n0()
-ok(c1 === 1 && c2 === 1 && c3 === 2, `同じ板は約1秒効かない（踏んだ回数 0.45秒: ${c1}・0.9秒: ${c2}・1.9秒: ${c3}）`)
+ok(hits.length === 0, `元の板の場所を通っても加速しない（踏んだ ${hits.length}）`)
+ok(vmax < 6, `速くならない（最高 ${vmax.toFixed(1)} m/秒・入る時 3）`)
 await p.screenshot({ path: 'shots/mobius_pad.png' })
 
 // 4. 時間切れ無し: 時計を200秒にしても崩落・ヒビ・加速の帯が起きない。検査用の pitstart も効かない
@@ -118,6 +110,6 @@ for (let i = 0; i < NM; i++) {
 }
 console.log(`CPU: KO ${kos}・場外 ${outs}・うち3秒以上当たらず落ちた ${self}・板を踏んだ平均 ${(spadSum / nK).toFixed(1)} 回/コマ（踏んだコマ ${spadKomas}/${nK}）・平均 ${Math.round(tSum / NM)} 秒`)
 ok(self <= Math.max(1, Math.round(NM * 0.5)), `CPU が勝手に落ちすぎない（${self}/${NM}試合）`)
-ok(spadSum / nK >= 1 && spadSum / nK <= 40, `CPU も加速板を使う（平均 ${(spadSum / nK).toFixed(1)} 回）`)
+ok(spadSum === 0, `CPU も板で加速しない（${spadSum} 回）`)
 ok(errs.length === 0, 'コンソールエラー ' + errs.join(' | ').slice(0, 200))
 console.log(NG.length ? `NG ${NG.length}` : 'ALL OK'); await b.close(); process.exit(NG.length ? 1 : 0)
