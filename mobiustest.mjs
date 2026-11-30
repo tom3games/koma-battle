@@ -19,7 +19,7 @@ async function begin() {
 }
 // 床の高さを1点ずつ測る（自分を置いて gh を読む）
 // ゲームと同じ式の床の高さ（Arena.Bowl の Stage 3）。置く時はこちらを使う（状態の読み取りの遅れで外さない）
-const B3 = (x, z) => { const t = Math.min(Math.hypot(x, z), 18) / 18, sw = Math.max(0, (t - 0.7) / 0.3); return 1.0 * t * t + 3.7 * sw * Math.sqrt(sw) }
+const B3 = (x, z) => { const t = Math.min(Math.hypot(x, z), 18) / 18, sw = Math.max(0, (t - 0.62) / 0.38), A = 0.3, fw = (sw < A ? sw * sw / (2 * A) : A / 2 + (sw - A)) / (1 - A / 2); return 1.0 * t * t + 6.0 * fw }
 async function hAt(x, z) {
   await send(p, `tp|${x},8,${z},0,0,0`)
   for (let i = 0; i < 300; i++) { await wait(60); const s = await me(); if (s && Math.abs(s.wx - x) < 0.3 && Math.abs(s.wz - z) < 0.3 && s.h > 6) return s.gh }
@@ -35,7 +35,7 @@ ok(a.spad === a.spadN && a.spadN === 18, `加速板（線2＋土台8＋光8）${
 ok(a.pOn === a.pWant && a.pWant === 16, `床の破片（外の2輪は出さない）${a.pOn}/${a.pWant}`)
 ok(a.base === 0 && a.arc === 0 && a.ice === 0 && a.turn === 0, `ほかのステージの物が出ていない base${a.base} arc${a.arc} ice${a.ice} turn${a.turn}`)
 ok(a.bgOK === 1 && a.mat === 1, `背景の色${a.bgOK}・床の材質${a.mat}`)
-ok(Math.abs(a.rNow - 18) < 0.01 && a.rim > 4.3 && a.rim < 5.0, `半径 ${a.rNow}（ボウル 22.5 の 0.8 倍）・縁の高さ ${a.rim}`)
+ok(Math.abs(a.rNow - 18) < 0.01 && a.rim > 6.6 && a.rim < 7.3, `半径 ${a.rNow}（ボウル 22.5 の 0.8 倍）・縁の高さ ${a.rim}`)
 const prof = []
 for (const r of [0, 4, 8, 11, 12.6, 14, 15.5, 17, 17.9, 18.6]) prof.push([r, +(await hAt(r, 0)).toFixed(2)])
 console.log('断面 [半径, 高さ]', JSON.stringify(prof))

@@ -51,7 +51,7 @@ public static class Arena
         "床が回る・内と外で向きが逆・縁に壁なし。終盤は外から床が落ちる",
         "縁に壁なし・外ほど急な坂・床は崩れない。光る矢印の板を踏むと矢印の向きへ加速" };   // 「。」で改行して出す
     // メビウス・アリーナ（Stage 3）: 半径はボウルの 0.8 倍。真ん中は広くゆるやか、外の3割で一気に立ち上がる。縁の外は場外
-    public const float R3 = 18f, M3In = 1.0f, M3Wall = 3.7f, M3WallFrom = 0.7f;
+    public const float R3 = 18f, M3In = 1.0f, M3Wall = 6.0f, M3WallFrom = 0.62f, M3Ramp = 0.3f;   // 2026-11-30 本人「縁をもっと深く・高く」: 縁 4.7→7.0（壁 3.7→6.0・坂の始まり 7割→6.2割）
     public static float RNow => Stage == 3 ? R3 : R;          // 今のステージの床の半径（CPU の端の判定・カメラ用）
     public static bool NoLip => Stage == 2 || Stage == 3;    // 縁の壁・見えない柵が無いステージ
     public static bool NoTimeUp => Stage == 3;                // 時間切れ（崩落・ヒビ・加速の帯）が無いステージ
@@ -77,9 +77,10 @@ public static class Arena
     {
         if (Stage == 3)
         {
-            // 外の3割は sw^1.5 で一気に立ち上がる。傾きの最大は約1.14（縁で約49度。坂を滑り落ちる力の計算が 1.2 までなので超えない）
+            // 外の約4割で立ち上がる: 始めの3割で傾きを増やし、そこから縁まで同じ急さで上る（縁の高さ 7.0）。傾きの最大は約1.14（約49度。坂を滑り落ちる力の計算が 1.2 までなので超えない）
             float tq = Mathf.Min(r, R3) / R3, sw = Mathf.Max(0f, (tq - M3WallFrom) / (1f - M3WallFrom));
-            return M3In * tq * tq + M3Wall * sw * Mathf.Sqrt(sw);
+            float fw = (sw < M3Ramp ? sw * sw / (2f * M3Ramp) : M3Ramp * 0.5f + (sw - M3Ramp)) / (1f - M3Ramp * 0.5f);
+            return M3In * tq * tq + M3Wall * fw;
         }
         if (Stage == 2) { float tt = r / R; return 3.2f * tt * tt; }   // ターンテーブル: ほぼ平らな円盤（縁だけ少し反る）
         if (Stage == 1)

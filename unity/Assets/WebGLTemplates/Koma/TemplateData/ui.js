@@ -62,7 +62,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const SP_NEED = [90, 100, 70, 80, 85, 70, 100, 80, 75, 90, 85]
   SLOTS.find(x => x.key === 'sp').parts.forEach((p, i) => { p.x = (p.x ? p.x + '　' : '') + `必要ゲージ${SP_NEED[i]}%` })
   // 極大技（ゲージ5本・長押し）。n = 漢字の名前、r = ルビ（読み）。元の効果を全部残して、範囲・時間・威力を上げ、技ごとの追加効果がつく
-  const EVO_MIN_SEC = 75   // 画面には出さない。最短秒数の正本は Unity の KomaEvo.cs EvoMinSec
+  const EVO_MIN_SEC = 55   // 画面には出さない。最短秒数の正本は Unity の KomaEvo.cs EvoMinSec
   const EVO = [
     { n: '滅星墜獄', r: 'アポカリプス・メテオ', f: '着地点に岩が突き上がり、相手が大きく飛ぶ。' },
     { n: '嵐帝雷神', r: 'テンペスト・ゼウス', f: '竜巻の間、周りに雷が落ち続ける。' },

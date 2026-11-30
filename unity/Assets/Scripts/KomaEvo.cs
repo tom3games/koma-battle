@@ -11,10 +11,10 @@ public partial class KomaBoot
     // 2026-11-29 本人「極大技使えなくない？」: 極大用のゲージ（evoG）を別に持つ。通常のゲージと同じだけたまり、通常の必殺で使っても減らない。EvoCap に届いたら撃てる（1試合の35〜50秒ごろが目安）
     public float EvoCapV = 600f;                 // 満タンの量（evocap コマンドで検査用に変えられる）
     public float EvoCap => EvoCapV;
-    public float EvoGainMul = 4f;   // 極大ゲージは通常の2倍の速さでたまる（通常の必殺を撃つたびに必要量が引かれるので、撃ちながらでも少しずつ増える）
+    public float EvoGainMul = 10f;   // 2026-11-30 本人「極大技がなかなか出せなくなった」: 4→10（実測で10試合中1試合しか満タンにならなかった）。// 極大ゲージは通常の2倍の速さでたまる（通常の必殺を撃つたびに必要量が引かれるので、撃ちながらでも少しずつ増える）
     // 2026-11-29 本人「極大技は最短でも1分半はかけて欲しい」: どんなに当て続けても、極大ゲージは「試合の経過秒 × EvoMaxRate」までしかたまらない（満タン 600 ÷ 6.7 ≒ 90秒以降）
     // 極大技の最短秒数はここ1か所（変えたら ui.js の EVO_MIN_SEC も同じ数にする）
-    public const float EvoMinSec = 75f;
+    public const float EvoMinSec = 55f;   // 2026-11-30 75→55（試合が55〜105秒で終わり、75秒では間に合わない試合が多い）
     public float EvoMaxRate = 600f / EvoMinSec; bool evoTest;   // 満タン 600 ÷ 最短秒数
     void GainG(Koma k, float amt)
     {
