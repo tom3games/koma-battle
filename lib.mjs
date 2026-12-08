@@ -1,9 +1,11 @@
 import './mute-auto.mjs'
 import { chromium } from 'playwright'
 export const GL_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
-export async function open(url, { w = 1280, h = 720, mobile = false } = {}) {
+export async function open(url, { w = 1280, h = 720, mobile = false, keepMode = false } = {}) {
   const b = await chromium.launch({ args: GL_ARGS })
   const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: mobile, isMobile: mobile, deviceScaleFactor: 1 })
+  // 2026-12-09 から初めは勝ち抜き戦（ステージと CPU が固定される）。前からの検査は自由対戦で始める。勝ち抜き戦を見る検査は keepMode: true
+  if (!keepMode) await ctx.addInitScript(() => { try { if (!localStorage.getItem('koma-mode')) localStorage.setItem('koma-mode', 'free') } catch (e) {} })
   const p = await ctx.newPage()
   const errs = []
   p.on('console', m => { if (m.type() === 'error') errs.push(m.text()) })

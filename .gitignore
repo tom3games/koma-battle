@@ -17,3 +17,7 @@ debug-log.txt
 con.mjs
 keys2.mjs
 spshots.mjs
+art/icons/*.png
+art/icons/.codex_imagegen/
+art/icons/*.json
+art/icons/*.log

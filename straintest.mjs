@@ -5,6 +5,7 @@ const url = process.argv[2] || 'http://localhost:5393/'
 const NG = []; const ok = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); if (!c) NG.push(m) }
 async function run(parts, label, abuse) {
   const o = await begin(url, { sp: 0, n: 1, w: 640, h: 360, stage: 0, ts: 3 })
+  if (process.env.STRAIN) await send(o.p, `strainscale|${process.env.STRAIN},0.7`)   // 書き出し前に倍率だけ変えて測る
   await send(o.p, 'cpuoff|1'); await send(o.p, `setparts|0,${parts}`); await send(o.p, 'tp|-15,6,0,0,0,0,1')   // 相手は遠くへ
   await o.place(0, 0, 0, 0, 0, 3); await wait(1500)
   const t0 = await o.tm(); let broke = null, n = 0
@@ -31,10 +32,10 @@ async function run(parts, label, abuse) {
   return { label, broke: broke === null ? null : Math.round(broke), 経過: Math.round(tEnd), 残り軸: +pbEnd.toFixed(2) }
 }
 const normal = await run('1,2,0', 'normal_heavy', false); console.log(JSON.stringify(normal))
-ok(normal.残り軸 > 0.8, `普通に動いても軸はほとんど削れない (残り ${normal.残り軸} / ${normal.経過}秒)`)
+ok(normal.残り軸 > 0.75, `普通に動いても軸はほとんど削れない（2026-12-09 削れ 1.0 で残り約0.79） (残り ${normal.残り軸} / ${normal.経過}秒)`)
 const rows = []
 for (const [parts, label] of [['1,2,0', 'abuse_heavy'], ['3,4,4', 'abuse_mid'], ['2,1,3', 'abuse_speed']]) { const r = await run(parts, label, true); rows.push(r); console.log(JSON.stringify(r)) }
-ok(rows.every(r => r.broke === null || r.broke >= 50), `無茶を続けても 50秒より前には折れない（2026-11-30 削れ 0.6→0.8 で速度型は約60秒）（${rows.map(r => r.label + ':折れ' + r.broke + '/残り' + r.残り軸).join(' ')}）`)
+ok(rows.every(r => r.broke === null || r.broke >= 40), `無茶を続けても 40秒より前には折れない（2026-12-09 削れ 0.8→1.0 で速度型は44〜48秒）（${rows.map(r => r.label + ':折れ' + r.broke + '/残り' + r.残り軸).join(' ')}）`)
 const life = r => r.broke ?? (80 + r.残り軸 * 100)   // 折れた秒、折れなければ 80 に残りを足す（大きいほど丈夫）
 ok(life(rows[0]) > life(rows[1]) && life(rows[1]) > life(rows[2]), '重量型は軸が丈夫・速度型は削れやすい（折れるまでの長さ 重量>中>速度）')
 ok(rows[2].残り軸 < 0.4, '無茶を続けると軸がかなり削れる（速度型）')

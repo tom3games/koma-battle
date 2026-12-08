@@ -54,7 +54,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       { n: '弱肉強食', d: '弱った相手を狙う', f: '回転が一番少ない相手へ与える削りが20%増える。元気な相手には何もない。', x: '' },
       { n: '明鏡止水', d: '静かに回る', f: 'ほとんど動かず回っている間、回転が少しずつ戻る（5割まで・1試合で最大20%・ゲージは増えない）。動くと止まる。', x: '' } ] },
   ]
-  const NAMES = ['あなた', 'クリムゾン・ガルム', 'アイアン・ゴーレム', 'ミラージュ・ヴァイパー']
+  const NAMES0 = ['あなた', 'クリムゾン・ガルム', 'アイアン・ゴーレム', 'ミラージュ・ヴァイパー']
+  let NAMES = NAMES0.slice()   // 勝ち抜き戦のボス戦だけ 1 番をボスの名前に差し替える
   const COLORS = ['#c8432f', '#3d6aa8', '#5f8a4e', '#b8902e']
   const PAS_RGB = ['255,40,30', '255,220,110', '100,255,150', '180,90,255', '255,255,255', '255,130,30', '100,150,255', '100,230,255', '255,210,64', '255,102,140', '255,153,38', '191,204,230', '153,38,51', '128,217,255']
   const PAS_HEX = ['#ff2a22', '#ffdc6e', '#64ff96', '#b45aff', '#ffffff', '#ff821e', '#6496ff', '#64e6ff', '#ffd240', '#ff668c', '#ff9926', '#bfcce6', '#992633', '#80d9ff']
@@ -145,7 +146,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const unlockName = ([k, i]) => k === 'dir' ? '左回転のコマ' : k === 'pas' ? `パッシブ「${slotOf(k).parts[i].n}」` : k === 'sp' ? `必殺「${slotOf(k).parts[i].n}」` : `${slotOf(k).name}パーツ「${slotOf(k).parts[i].n}」`
   const levelOf = xp => { let l = 1; for (let i = 1; i < MAXLV; i++) if (xp >= LV_XP[i]) l = i + 1; return l }
   const fracOf = xp => { const l = levelOf(xp); return l >= MAXLV ? 1 : (xp - LV_XP[l - 1]) / (LV_XP[l] - LV_XP[l - 1]) }
-  const prof = { xp: 0, win: 0, lose: 0, seen: 1, name: '' }
+  const prof = { xp: 0, win: 0, lose: 0, seen: 1, name: '', lt: 0, ls: 0, rs: {}, ach: {}, stw: [], title: '', achSeen: 0, coin: 0, up: {}, dmg: false, icon: 0 }
   try { const s = JSON.parse(store.get('koma-prof', 'null')); if (s) Object.assign(prof, s) } catch (e) {}
   { const m = /[?&]lv=(\d+)/.exec(location.search); if (m) { prof.xp = Math.max(prof.xp, LV_XP[Math.min(Math.max(+m[1], 1), MAXLV) - 1]); prof.seen = levelOf(prof.xp) } }
   // プレイヤー名（全角8文字まで・NGワードは保存しない）
@@ -160,6 +161,52 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const fixPick = () => { for (const sl of SLOTS) if (!(pick[sl.key] >= 0 && pick[sl.key] < sl.parts.length) || needLv(sl.key, pick[sl.key]) > myLv()) pick[sl.key] = 0 }
   fixPick()
   let nCpu = +store.get('koma-ncpu', 2) || 2
+
+  // ---------- 勝ち抜き戦・挑戦（2026-12-09 Steam で売る前提の「CPU 戦だけで長く遊べる作り」） ----------
+  // 階級ごとに3戦。3戦目はボス。負けたら同じ試合からやり直し。r = CPU のダッシュの間の倍率（小さいほど手が早い）・s = CPU の回転の量の倍率
+  // boss.p = [上, 芯, 足, 必殺, パッシブ(Unity の番号 -1〜13), 左回転]
+  const KB_T = window.KB_T = {}
+  const TIERS = [
+    { n: 'ブロンズ', m: [{ c: 1, st: 0, r: 1.6, s: 0.75 }, { c: 1, st: 1, r: 1.4, s: 0.85 }], boss: { n: 'スティール・バロン', st: 0, c: 1, r: 1.25, s: 1.15, p: [1, 2, 0, 0, -1, 0] } },
+    { n: 'シルバー', m: [{ c: 2, st: 2, r: 1.7, s: 0.7 }, { c: 2, st: 3, r: 1.6, s: 0.75 }], boss: { n: 'ブレイズ・ドレイク', st: 1, c: 1, r: 1.3, s: 1.0, p: [0, 1, 3, 2, 5, 0] } },
+    { n: 'ゴールド', m: [{ c: 2, st: 0, r: 1.45, s: 0.8 }, { c: 2, st: 1, r: 1.35, s: 0.85 }], boss: { n: 'フロスト・クイーン', st: 2, c: 2, r: 1.15, s: 1.15, ms: 0.7, p: [2, 3, 2, 6, 1, 0] } },
+    { n: 'プラチナ', m: [{ c: 2, st: 3, r: 1.3, s: 0.9 }, { c: 3, st: 2, r: 1.55, s: 0.75 }], boss: { n: 'ヴォイド・カイザー', st: 0, c: 2, r: 1.15, s: 1.1, ms: 0.7, p: [4, 4, 4, 7, 3, 1] } },
+    { n: 'ラグナロク', m: [{ c: 2, st: 1, r: 1.2, s: 0.95 }, { c: 3, st: 3, r: 1.3, s: 0.85 }], boss: { n: 'ラグナロク・ゼロ', st: 3, c: 2, r: 1.1, s: 1.1, ms: 0.7, p: [3, 0, 1, 10, 4, 1] } },
+  ]
+  const tierMatch = (t, i) => { const T = TIERS[t]; if (i < 2) return T.m[i]; const b = T.boss; return { c: b.c, st: b.st, r: b.r, s: b.ms || 1, boss: b } }
+  // 挑戦（実績）。t = 称号。条件は試合の結果 m（Unity の end）と、その試合の相手の数 c で判定する
+  const ACH = [
+    { id: 'win1', t: '初陣', d: '試合に1回勝つ', ok: (m) => m.win },
+    { id: 'out1', t: '突き落とし', d: '自分の一撃で相手を場外に落とす', ok: (m) => m.koOut >= 1 },
+    { id: 'air5', t: '天からの鉄槌', d: '1試合で上からの一撃を5回当てる', ok: (m) => m.aerial >= 5 },
+    { id: 'vs3', t: '三つ巴越え', d: '相手3体の試合で勝つ', ok: (m, c) => m.win && c >= 3 },
+    { id: 'clean', t: '鉄壁', d: '回転を7割以上残して勝つ', ok: (m) => m.win && m.spin >= 0.7 },
+    { id: 'fast', t: '瞬殺', d: '40秒以内に勝つ', ok: (m) => m.win && m.time <= 40 },
+    { id: 'sp3', t: '必殺の使い手', d: '1試合で必殺を3回撃つ', ok: (m) => m.specials >= 3 },
+    { id: 'kos3', t: '殲滅', d: '1試合で自分の手で3体倒す', ok: (m) => m.kos >= 3 },
+    { id: 'long', t: '不屈の回転', d: '120秒以上戦って勝つ', ok: (m) => m.win && m.time >= 120 },
+    { id: 'stages', t: '全域制圧', d: '4つのステージすべてで勝つ', ok: () => (prof.stw || []).length >= 4 },
+    { id: 'win30', t: '歴戦', d: '通算30勝する', ok: () => prof.win >= 30 },
+    { id: 'ladder', t: 'ラグナロクの覇者', d: '勝ち抜き戦を最後まで勝ち抜く', ok: () => (prof.lt | 0) >= TIERS.length },
+  ]
+  KB_T.TIERS = TIERS; KB_T.tierMatch = tierMatch   // 検査用
+  // コイン（2026-12-09 本人「CPU と戦ってコインを稼いで」「今はレベルアップでしか強くなる手段がない」「負けた後の修理・しなければ耐久7割から」）
+  const UPG = [
+    { k: 'atk', n: '刃を研ぐ', d: '当てた時の削りが1段ごとに3%増える' },
+    { k: 'def', n: '円盤を厚くする', d: '当てられた時の削られ方が1段ごとに3%減る' },
+    { k: 'stam', n: '芯を調える', d: '回転の量が1段ごとに3%増える' },
+  ]
+  const UPG_MAX = 10, UPG_STEP = 0.03, REPAIR = 40, DMG_DUR = 0.7
+  const upgCost = lv => 80 + 60 * lv
+  const upgLv = k => Math.min(UPG_MAX, (prof.up && prof.up[k]) | 0)
+  const ICONS = 8
+  const iconSrc = i => `TemplateData/icons/i${Math.max(0, Math.min(ICONS - 1, i | 0))}.webp`
+  let mode = store.get('koma-mode', 'ladder') === 'free' ? 'free' : 'ladder'
+  let ladSel = -1   // 勝ち抜き戦で選んでいる階級（-1 = いま挑戦中の階級）
+  let curMatch = null   // 今の試合の勝ち抜き戦の情報（自由対戦は null）
+  let ladderSent = false   // Unity に勝ち抜き戦の設定を送った後か（自由対戦に戻る時に消す）
+  const ladTier = () => ladSel >= 0 ? ladSel : Math.min(prof.lt | 0, TIERS.length - 1)
+  const ladStep = t => t === (prof.lt | 0) ? (prof.ls | 0) : (prof.rs && prof.rs[t] | 0) || 0
 
   // ---------- Unity ----------
   let unity = null, progress = 0
@@ -386,6 +433,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
 
   // ---------- ハブ: ホーム / 装備 / 育成 / 設定 ----------
   let curPg = 'home'
+  const COIN_SVG = '<svg class="coin" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#d9a441" stroke="#7a5510" stroke-width="1.5"/><circle cx="10" cy="10" r="5" fill="none" stroke="#7a5510" stroke-width="1.5"/><path d="M10 7.5v5" stroke="#7a5510" stroke-width="1.5"/></svg>'
   const LOCK_SVG = '<svg viewBox="0 0 10 12"><rect x="0.5" y="5" width="9" height="7" fill="currentColor"/><path d="M2.5 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
   const camFor = () => (KB.screen === 'hub' && curPg === 'gear') ? 'select' : 'title'
   function toHub(pg) { show('hub'); go(pg || curPg) }
@@ -394,7 +442,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     document.querySelectorAll('.pg').forEach(e => e.classList.toggle('on', e.dataset.pg === pg))
     document.querySelectorAll('#nav button').forEach(e => e.classList.toggle('on', e.dataset.pg === pg))
     if (pg === 'gear') { prof.seen = myLv(); saveProf(); buildSlots() }
-    renderHome(); renderGrow(); renderSet(); renderHeader()
+    if (pg === 'rec') { prof.achSeen = Object.keys(prof.ach || {}).length; saveProf() }
+    renderHome(); renderGrow(); renderSet(); renderRec(); renderHeader()
     send(camFor()); sendLoadout(); fightBtn()
   }
   document.querySelectorAll('#nav button').forEach(b => {
@@ -405,12 +454,43 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     const l = myLv()
     $('plLv').textContent = l
     document.querySelector('.pl-name').textContent = myName()
+    $('plTitle').textContent = prof.title || ''
+    $('plCoin').textContent = prof.coin | 0
+    $('plAva').src = iconSrc(prof.icon)
+    $('dotRec').hidden = Object.keys(prof.ach || {}).length <= (prof.achSeen | 0)
     $('plXp').style.width = Math.round(fracOf(prof.xp) * 100) + '%'
     $('plXpTxt').textContent = l >= MAXLV ? '最高レベル' : `次のレベルまで ${LV_XP[l] - prof.xp}`
     $('dotGear').hidden = prof.seen >= l
   }
   const partArt = (key, i) => ART[key] ? `<svg viewBox="0 0 80 40">${ART[key][i]}</svg>` : '<svg viewBox="0 0 80 40"><path d="M40 6l7 14 15 1-11 10 3 15-14-8-14 8 3-15L18 21l15-1z" fill="#d9a441"/></svg>'
+  const ARW = d => `<svg viewBox="0 0 24 24"><path d="${d < 0 ? 'M15 4L7 12l8 8' : 'M9 4l8 8-8 8'}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg>`
+  function renderLadder() {
+    document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === mode))
+    $('selVs').hidden = mode !== 'free'; $('ldrBox').hidden = mode !== 'ladder'
+    document.querySelector('.home-go').classList.toggle('is-ladder', mode === 'ladder')
+    if (mode !== 'ladder') return
+    const t = ladTier(), T = TIERS[t], step = ladStep(t), mt = tierMatch(t, step), top = Math.min(prof.lt | 0, TIERS.length - 1)
+    const pips = [0, 1, 2].map(i => `<i class="${i < step ? 'done' : i === step ? 'cur' : ''}${i === 2 ? ' boss' : ''}"></i>`).join('')
+    const who = mt.boss ? `<b class="bn">${mt.boss.n}</b>${mt.c > 1 ? `<span>＋${mt.c - 1}体</span>` : ''}` : `<span>相手 ${mt.c}体</span>`
+    $('ldrBox').innerHTML = `<button class="arw ldr-a" data-d="-1" aria-label="前の階級" ${t <= 0 ? 'disabled' : ''}>${ARW(-1)}</button>
+      <div class="ldr-mid"><div class="ldr-t"><small>階級 ${t + 1}/${TIERS.length}</small>${T.n}級${(prof.lt | 0) > t ? '<em>突破済み</em>' : ''}</div>
+      <div class="ldr-p">${pips}</div><div class="ldr-n">${step === 2 ? 'ボス' : `${step + 1}/3戦目`}　${who}</div></div>
+      <button class="arw ldr-a" data-d="1" aria-label="次の階級" ${t >= top ? 'disabled' : ''}>${ARW(1)}</button>`
+    $('ldrBox').querySelectorAll('.ldr-a').forEach(b => b.onclick = () => { const n = Math.max(0, Math.min(top, t + +b.dataset.d)); ladSel = n === Math.min(prof.lt | 0, TIERS.length - 1) ? -1 : n; Snd.play('ui', { vol: 0.4 }); renderLadder() })
+  }
+  function renderRec() {
+    const lt = prof.lt | 0
+    $('tierList').innerHTML = TIERS.map((T, i) => `<li class="${i < lt ? 'done' : i === lt ? 'cur' : 'lock'}"><b>${T.n}級</b><span>ボス ${i <= lt ? T.boss.n : '？？？'}</span><em>${i < lt ? '突破' : i === lt ? `${(prof.ls | 0) + 1}/3` : LOCK_SVG}</em></li>`).join('')
+    const got = prof.ach || {}
+    $('achCount').textContent = `　${Object.keys(got).length}/${ACH.length}`
+    $('achList').innerHTML = ACH.map(a => `<li class="${got[a.id] ? 'done' : ''}${prof.title === a.t ? ' worn' : ''}" data-id="${a.id}"><b>${got[a.id] ? a.t : '？？？'}</b><span>${a.d}</span><em>${got[a.id] ? (prof.title === a.t ? '名札に表示中' : '名札に付ける') : ''}</em></li>`).join('')
+    $('achList').querySelectorAll('li.done').forEach(li => li.onclick = () => { const a = ACH.find(x => x.id === li.dataset.id); prof.title = prof.title === a.t ? '' : a.t; saveProf(); Snd.play('ui', { vol: 0.4 }); renderRec(); renderHeader() })
+  }
   function renderHome() {
+    renderLadder()
+    $('homeFix').hidden = !prof.dmg
+    $('homeFix').innerHTML = `<span>パーツが傷んでいる　耐久7割で始まる</span><button class="btn-sub" ${(prof.coin | 0) < REPAIR ? 'disabled' : ''}>修理 ${REPAIR}</button>`
+    $('homeFix').querySelector('button').onclick = () => repair()
     $('homeLoad').innerHTML = '<h3>いまの編成</h3>' + SLOTS.map(sl => `<button class="ld-row" data-go="gear">${'<span class="ln">' + sl.name + '</span>'}${partArt(sl.key, pick[sl.key])}<span class="lv">${sl.parts[pick[sl.key]].n}</span></button>`).join('')
     $('homeLoad').querySelectorAll('.ld-row').forEach(b => b.onclick = () => { Snd.play('ui', { vol: 0.4 }); go('gear') })
     const l = myLv()
@@ -418,7 +498,26 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     else $('homeNext').innerHTML = `<h3>次の解放</h3><b>Lv${l + 1}</b>　${UNLOCKS[l + 1].map(unlockName).join('、')}<br>あと ${LV_XP[l] - prof.xp} EXP（勝つと多くもらえる）`
   }
   const shortName = ([k, i]) => k === 'dir' ? '左回転' : k === 'pas' ? `パッシブ ${slotOf(k).parts[i].n}` : k === 'sp' ? `必殺 ${slotOf(k).parts[i].n}` : slotOf(k).parts[i].n
+  function repair() {
+    if (!prof.dmg || (prof.coin | 0) < REPAIR) return false
+    prof.coin -= REPAIR; prof.dmg = false; saveProf(); Snd.play('spring', { vol: 0.6, rate: 1.1 }); renderEverything(); return true
+  }
+  function renderShop() {
+    const c = prof.coin | 0
+    let h = `<div class="sh-top"><span class="sh-coin">${COIN_SVG}<b>${c}</b><small>コイン</small></span><span class="sh-note">CPU 戦で集まる。勝つと多い</span></div>`
+    if (prof.dmg) h += `<div class="sh-fix"><span>パーツが傷んでいる。修理しないと耐久7割で始まる</span><button class="btn-sub" data-fix ${c < REPAIR ? 'disabled' : ''}>修理 ${REPAIR}</button></div>`
+    h += UPG.map(u => { const lv = upgLv(u.k), max = lv >= UPG_MAX, cost = upgCost(lv)
+      return `<div class="sh-row"><div class="sh-n"><b>${u.n}</b><small>${u.d}</small></div><div class="sh-lv">${Array.from({ length: UPG_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div><button class="btn-sub" data-up="${u.k}" ${max || c < cost ? 'disabled' : ''}>${max ? '最大' : cost}</button></div>` }).join('')
+    $('shop').innerHTML = h
+    const f = $('shop').querySelector('[data-fix]'); if (f) f.onclick = () => repair()
+    $('shop').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
+      const k = b.dataset.up, lv = upgLv(k), cost = upgCost(lv)
+      if (lv >= UPG_MAX || (prof.coin | 0) < cost) return
+      prof.coin -= cost; prof.up = prof.up || {}; prof.up[k] = lv + 1; saveProf(); Snd.play('spring', { vol: 0.6, rate: 1.2 }); renderEverything()
+    })
+  }
   function renderGrow() {
+    renderShop()
     const l = myLv()
     $('grLv').textContent = l
     $('grXp').style.width = Math.round(fracOf(prof.xp) * 100) + '%'
@@ -432,6 +531,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     $('ladder').innerHTML = h
   }
   function renderSet() {
+    $('iconPick').innerHTML = Array.from({ length: ICONS }, (_, i) => `<button class="${(prof.icon | 0) === i ? 'on' : ''}" data-i="${i}" aria-label="アイコン${i + 1}"><img src="${iconSrc(i)}" alt=""></button>`).join('')
+    $('iconPick').querySelectorAll('button').forEach(b => b.onclick = () => { prof.icon = +b.dataset.i; saveProf(); Snd.play('ui', { vol: 0.4 }); renderSet(); renderHeader() })
     if (document.activeElement !== $('nameIn')) $('nameIn').value = prof.name
     $('btnSound').textContent = muted ? 'オフ' : 'オン'
     $('how').innerHTML = isTouch
@@ -506,6 +607,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       store.set('koma-ncpu', nCpu)
     }
   })
+  document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { if (mode === b.dataset.m) return; mode = b.dataset.m; store.set('koma-mode', mode); Snd.play('ui', { vol: 0.4 }); renderLadder() })
   $('btnFight').onclick = () => { if (!KB.ready) return; Snd.init(); Snd.play('ui', { vol: 0.6 }); startMatch() }
   // マウスで視点: 試合中は画面にマウスを固定して、動いた量を Unity へ送る。Esc で解除、画面を押すと戻る
   function lockMouse() { if (!isTouch && canvas.requestPointerLock && document.pointerLockElement !== canvas) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}) } catch (e) {} } }
@@ -514,6 +616,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   document.addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { lookX += e.movementX; lookY += e.movementY } })
   canvas.addEventListener('mousedown', () => { if (KB.screen === 'hud') lockMouse() })
   ;(function lookLoop() { if (lookX || lookY) { send(`look|${lookX},${lookY}`); lookX = lookY = 0 } requestAnimationFrame(lookLoop) })()
+  let matchCpu = 2
   function startMatch() {
     if (document.activeElement) document.activeElement.blur()
     canvas.focus()
@@ -523,7 +626,18 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     if (isTouch && store.get('koma-hint', '') !== '1') showHint()
     send('move|0,0')
     send(practice ? `practice|1,${pracDummy}` : 'practice|0,0')
-    send(`start|${pick.top},${pick.core},${pick.leg},${nCpu},${practice ? pracSp : pick.sp},${pick.dir},${pick.pas - 1}`)
+    NAMES = NAMES0.slice(); curMatch = null
+    let cpuN = nCpu
+    if (!practice && mode === 'ladder') {
+      const t = ladTier(), step = ladStep(t), mt = tierMatch(t, step)
+      curMatch = { t, step, c: mt.c, boss: !!mt.boss }; cpuN = mt.c
+      send('cpuclear'); send('stage|' + mt.st); send('cpureact|' + mt.r); send('cpuspin|' + mt.s)
+      if (mt.boss) { const p = mt.boss.p; send(`cpuset|1,${p.join(',')},${mt.boss.s}`); NAMES[1] = mt.boss.n }
+      ladderSent = true
+    } else if (ladderSent) { send('cpuclear'); send('stage|-1'); ladderSent = false }
+    KB.match = curMatch; matchCpu = cpuN
+    { const m = k => 1 + UPG_STEP * upgLv(k); send(`pmod|${m('atk').toFixed(3)},${m('def').toFixed(3)},${m('stam').toFixed(3)},${!practice && prof.dmg ? DMG_DUR : 1}`) }
+    send(`start|${pick.top},${pick.core},${pick.leg},${cpuN},${practice ? pracSp : pick.sp},${pick.dir},${pick.pas - 1}`)
     lockMouse()
   }
 
@@ -640,7 +754,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       let el = tagEls[k.i]
       if (!el) {
         el = tagEls[k.i] = document.createElement('div')
-        el.className = 'tag' + (k.i === 0 ? ' me' : '')
+        el.className = 'tag' + (k.i === 0 ? ' me' : '') + (k.i === 1 && curMatch && curMatch.boss ? ' boss' : '')
         el.style.setProperty('--c', COLORS[k.i])
         { const sp = document.createElement('span'); sp.textContent = k.i === 0 ? myName() : practice ? 'ダミー' : NAMES[k.i]; el.appendChild(sp) }
         { const pb = document.createElement('div'); pb.className = 'pb'; pb.innerHTML = '<i title="刃"></i><i title="円盤"></i><i title="軸"></i>'; el.appendChild(pb) }
@@ -750,14 +864,55 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     $('rsLine').textContent = `${m.rank ? m.rank + '位／' + m.of + '人　' : ''}${Math.floor(m.time)}秒　削った回転 ${Math.round(m.dealt)}　上からの一撃 ${m.aerial}回　必殺 ${m.specials}回`
     $('onoma').classList.remove('on'); $('banner').classList.remove('on')
     // 経験値: 勝てば多い。相手が多いほど・上から当てた回数・必殺の回数で少し増える
-    const gain = (m.win ? 70 + 30 * nCpu : 25 + 10 * nCpu) + Math.min(40, m.aerial * 8) + Math.min(30, m.specials * 10)
+    let gain = (m.win ? 70 + 30 * matchCpu : 25 + 10 * matchCpu) + Math.min(40, m.aerial * 8) + Math.min(30, m.specials * 10)
     const before = prof.xp, lv0 = levelOf(before)
-    prof.xp += gain; if (m.win) prof.win++; else prof.lose++; saveProf()
+    if (m.win) { prof.win++; const st = KB.stage | 0; prof.stw = prof.stw || []; if (!prof.stw.includes(st)) prof.stw.push(st) } else prof.lose++
+    // 勝ち抜き戦: 勝てば次の試合へ。3戦目（ボス）に勝てば階級を突破してボーナス
+    const cm = curMatch; let ldrMsg = ''
+    if (cm) {
+      const T = TIERS[cm.t]
+      if (m.win) {
+        const next = cm.step + 1
+        if (next >= 3) {
+          gain += 120 + 60 * cm.t
+          if (cm.t === (prof.lt | 0)) { prof.lt = cm.t + 1; prof.ls = 0; ladSel = -1 } else { prof.rs = prof.rs || {}; prof.rs[cm.t] = 0 }
+          ldrMsg = `<b>${T.n}級 突破</b>${cm.t + 1 < TIERS.length ? `次は ${TIERS[cm.t + 1].n}級` : '勝ち抜き戦を制覇した'}`
+        } else {
+          if (cm.t === (prof.lt | 0)) prof.ls = next; else { prof.rs = prof.rs || {}; prof.rs[cm.t] = next }
+          ldrMsg = `<b>${T.n}級　${cm.step + 1}/3 勝ち抜き</b>${next === 2 ? `次はボス ${T.boss.n}` : '次は2戦目'}`
+        }
+      } else ldrMsg = `<b>${T.n}級　${cm.step + 1}/3</b>${cm.boss ? `ボス ${T.boss.n}` : `${cm.step + 1}戦目`}からやり直し`
+    }
+    prof.xp += gain
+    // コイン: 勝つと多い・相手が多いほど・自分で倒した数・勝ち抜き戦は5割増し・階級突破のボーナス
+    let coin = (m.win ? 40 + 20 * matchCpu : 15 + 5 * matchCpu) + 10 * (m.kos | 0)
+    if (cm) coin = Math.round(coin * 1.5) + (m.win && cm.step >= 2 ? 100 + 50 * cm.t : 0)
+    prof.coin = (prof.coin | 0) + coin; m.coin = coin
+    const wasDmg = !!prof.dmg
+    if (!m.win) prof.dmg = true
+    // 挑戦: 新しく満たした物を記録（初めての1つは名札にも付ける）
+    prof.ach = prof.ach || {}
+    const newAch = ACH.filter(a => !prof.ach[a.id] && a.ok(m, matchCpu))
+    for (const a of newAch) prof.ach[a.id] = Date.now()
+    if (newAch.length && !prof.title) prof.title = newAch[0].t
+    saveProf()
+    $('rsLdr').hidden = !ldrMsg; $('rsLdr').innerHTML = ldrMsg
+    $('rsAch').hidden = !newAch.length
+    $('rsAch').innerHTML = newAch.length ? `<b>挑戦達成</b>${newAch.map(a => `称号「${a.t}」　${a.d}`).join('<br>')}` : ''
+    $('btnAgain').textContent = cm ? (m.win ? (cm.step >= 2 ? (cm.t + 1 < TIERS.length ? '次の階級へ' : 'もう一回') : '次の試合へ') : '再挑戦') : 'もう一回'
     const lv1 = levelOf(prof.xp)
     m.gain = gain; m.lvBefore = lv0; m.lvAfter = lv1
-    $('rsUp').hidden = true
+    // 2026-12-09 Codex: レベルアップの枠を後から出すとボタンが下へずれる。中身と場所は先に入れて、見せるのだけ後にする
+    { const up = $('rsUp'), names = []
+      for (let l = lv0 + 1; l <= lv1; l++) for (const u of UNLOCKS[l]) names.push(unlockName(u))
+      up.innerHTML = lv1 > lv0 ? `<b>LEVEL UP　Lv${lv0} → Lv${lv1}</b>解放: ${names.join('、')}` : ''
+      up.hidden = lv1 <= lv0; up.classList.add('wait') }
     $('rsLv').textContent = lv0; $('rsName').textContent = myName()
-    $('rsGain').textContent = `+${gain} EXP`
+    $('rsGain').textContent = `+${gain} EXP　+${m.coin} コイン`
+    $('rsDmg').hidden = m.win && !wasDmg
+    $('rsDmg').innerHTML = `<span>${m.win ? 'パーツが傷んだまま' : 'パーツが傷んだ'}　次の試合は耐久7割から</span><button id="rsFix" class="btn-sub">修理 ${REPAIR}</button>`
+    $('rsFix').disabled = (prof.coin | 0) < REPAIR
+    $('rsFix').onclick = () => { if (repair()) { $('rsDmg').hidden = true } }
     const bar = $('rsXp'), box = bar.parentNode
     box.classList.remove('anim'); bar.style.width = Math.round(fracOf(before) * 100) + '%'
     show('result')
@@ -775,11 +930,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       bar.style.width = Math.round(fracOf(prof.xp) * 100) + '%'
       if (lv1 > lv0) {
         await W(450); if (tok !== resTok) return
-        const names = []
-        for (let l = lv0 + 1; l <= lv1; l++) for (const u of UNLOCKS[l]) names.push(unlockName(u))
-        const up = $('rsUp')
-        up.innerHTML = `<b>LEVEL UP　Lv${lv0} → Lv${lv1}</b>解放: ${names.join('、')}`
-        up.hidden = false
+        $('rsUp').classList.remove('wait')
       }
       renderHeader()
     })()
@@ -851,9 +1002,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     const b = $('btnWipe')
     if (!wipeT) { b.textContent = 'もう一度押すと消えます'; wipeT = setTimeout(() => { wipeT = 0; b.textContent = 'レベルと戦績を消す' }, 3500); return }
     clearTimeout(wipeT); wipeT = 0; b.textContent = 'レベルと戦績を消す'
-    prof.xp = 0; prof.win = 0; prof.lose = 0; prof.seen = 1; saveProf(); fixPick(); renderEverything()
+    prof.xp = 0; prof.win = 0; prof.lose = 0; prof.seen = 1; Object.assign(prof, { lt: 0, ls: 0, rs: {}, ach: {}, stw: [], title: '', achSeen: 0, coin: 0, up: {}, dmg: false }); ladSel = -1; saveProf(); fixPick(); renderEverything()
   }
-  function renderEverything() { renderHome(); renderGrow(); renderSet(); renderHeader(); if (curPg === 'gear') buildSlots(); sendLoadout() }
+  function renderEverything() { renderHome(); renderGrow(); renderSet(); renderRec(); renderHeader(); if (curPg === 'gear') buildSlots(); sendLoadout() }
 
   // ---------- スマホの操作 ----------
   // 2026-11-26 本人「右スティックも固定して、カメラのスワイプできるように」: 左右とも場所を固定。左で動く。右は倒して離すとその向きへダッシュ（空中なら急降下）、タップだけなら近くの相手へ。

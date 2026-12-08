@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@500;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="TemplateData/ui.css?v=59">
+<link rel="stylesheet" href="TemplateData/ui.css?v=60">
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
@@ -47,13 +47,16 @@
 
 <div id="hub" class="scr" hidden>
   <div id="hdr">
+    <img class="pl-ava" id="plAva" src="TemplateData/icons/i0.webp" alt="">
     <div class="pl-badge"><small>Lv</small><b id="plLv">1</b></div>
-    <div class="pl-info"><span class="pl-name">あなた</span><i class="xpbar"><u id="plXp"></u></i><small id="plXpTxt"></small></div>
+    <div class="pl-info"><span class="pl-name">あなた</span><span class="pl-title" id="plTitle"></span><i class="xpbar"><u id="plXp"></u></i><small id="plXpTxt"></small></div>
+    <div class="pl-coin"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#d9a441" stroke="#7a5510" stroke-width="1.5"/><circle cx="10" cy="10" r="5" fill="none" stroke="#7a5510" stroke-width="1.5"/><path d="M10 7.5v5" stroke="#7a5510" stroke-width="1.5"/></svg><b id="plCoin">0</b></div>
   </div>
   <nav id="nav" aria-label="メニュー">
     <button data-pg="home" class="on"><svg viewBox="0 0 24 24"><path d="M13.5 2L5 13.5h6L10 22l9-12h-6.2z" fill="currentColor"/></svg><span>バトル</span></button>
     <button data-pg="gear"><svg viewBox="0 0 24 24"><path d="M12 2.5l8 4.6v9.8l-8 4.6-8-4.6V7.1z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>装備</span><i class="dot" id="dotGear" hidden></i></button>
     <button data-pg="grow"><svg viewBox="0 0 24 24"><path d="M5 18l7-7 7 7M5 11l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"/></svg><span>育成</span></button>
+    <button data-pg="rec"><svg viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 0 1-10 0z M7 5H3.5v1.5A3.5 3.5 0 0 0 7 10 M17 5h3.5v1.5A3.5 3.5 0 0 1 17 10 M12 13v4 M8 21h8l-1-4H9z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>挑戦</span><i class="dot" id="dotRec" hidden></i></button>
     <button data-pg="set"><svg viewBox="0 0 24 24"><path d="M3 7h11M18 7h3M3 17h3M10 17h11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/><circle cx="16" cy="7" r="2.4" fill="currentColor"/><circle cx="8" cy="17" r="2.4" fill="currentColor"/></svg><span>設定</span></button>
   </nav>
 
@@ -62,9 +65,12 @@
       <div class="h-logo">GYRO RAGNAROK</div>
       <div class="card" id="homeLoad"></div>
       <div class="card next" id="homeNext"></div>
+      <div class="card fix" id="homeFix" hidden></div>
     </div>
     <div class="home-go">
-      <div class="sel-vs">
+      <div class="mode-seg" id="modeSeg" role="group" aria-label="遊び方"><button data-m="ladder">勝ち抜き戦</button><button data-m="free">自由対戦</button></div>
+      <div class="ldr-box" id="ldrBox"></div>
+      <div class="sel-vs" id="selVs">
         <div class="vs-label">相手</div>
         <div class="vs-pick" id="vsPick">
           <button data-n="1">1</button><button data-n="2" class="on">2</button><button data-n="3">3</button>
@@ -89,7 +95,17 @@
         <div class="gr-xp"><i class="xpbar"><u id="grXp"></u></i><span id="grXpTxt"></span></div>
         <div class="gr-rec" id="grRec"></div>
       </div>
+      <div class="shop" id="shop"></div>
       <ol class="ladder" id="ladder"></ol>
+    </div>
+  </section>
+
+  <section class="pg" id="pgRec" data-pg="rec">
+    <div class="rec-card">
+      <h3>勝ち抜き戦</h3>
+      <ol class="tiers" id="tierList"></ol>
+      <h3>挑戦<span id="achCount"></span></h3>
+      <ul class="ach" id="achList"></ul>
     </div>
   </section>
 
@@ -97,6 +113,7 @@
     <div class="set-card">
       <div class="set-row nm-row"><span>なまえ</span><div class="nm-box"><input id="nameIn" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="あなた" aria-label="なまえ"><button id="btnName" class="btn-sub">決定</button></div></div>
       <div class="nm" id="nameMsg"></div>
+      <div class="set-row ic-row"><span>アイコン</span><div class="icon-pick" id="iconPick"></div></div>
       <div class="set-row"><span>音</span><button id="btnSound" class="btn-sub">オン</button></div>
       <div class="set-how" id="how"></div>
       <div class="set-row small"><span>記録</span><button id="btnWipe" class="btn-sub">レベルと戦績を消す</button></div>
@@ -161,13 +178,16 @@
 <div id="result" class="scr" hidden>
   <div class="rs-card">
     <div class="rs-big" id="rsBig">勝ち</div>
+    <div class="rs-ldr" id="rsLdr" hidden></div>
     <div class="rs-why" id="rsWhy"></div>
     <div class="rs-line" id="rsLine"></div>
     <div class="rs-xp" id="rsXpBox">
       <div class="rs-lv"><small>Lv</small><b id="rsLv">1</b></div>
       <div class="rs-bar"><div class="rs-name" id="rsName"></div><i class="xpbar"><u id="rsXp"></u></i><span id="rsGain"></span></div>
     </div>
+    <div class="rs-dmg" id="rsDmg" hidden></div>
     <div class="rs-up" id="rsUp" hidden></div>
+    <div class="rs-up rs-ach" id="rsAch" hidden></div>
     <div class="rs-btns">
       <button id="btnAgain" class="btn-main">もう一回</button>
       <button id="btnParts" class="btn-sub">装備を変える</button>
@@ -187,7 +207,7 @@
 (function(){
   var opt={passive:false};
   ['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},opt)});
-  document.addEventListener('touchmove',function(e){e.preventDefault()},opt);
+  document.addEventListener('touchmove',function(e){if(e.touches.length<2&&e.target.closest&&e.target.closest('.rec-card,.grow-card'))return;e.preventDefault()},opt);   // 挑戦・育成の一覧は1本指でスクロールできる（2026-12-09）
   var last=0;document.addEventListener('touchend',function(e){var n=Date.now();if(n-last<300&&!(e.target.closest&&e.target.closest('button,a,#touch')))e.preventDefault();last=n},opt);
   document.addEventListener('dblclick',function(e){e.preventDefault()},opt);
   document.addEventListener('contextmenu',function(e){e.preventDefault()});
@@ -211,8 +231,8 @@
 })();
 window.KB_BUILD = { loader: "Build/docs.loader.js", data: "Build/docs.data.unityweb", framework: "Build/docs.framework.js.unityweb", code: "Build/docs.wasm.unityweb", company: "tom3games", product: "GYRO RAGNAROK", version: "1.0" };
 </script>
-<script src="TemplateData/sfx.js?v=59"></script>
-<script src="TemplateData/ng-words.js?v=59"></script>
-<script src="TemplateData/ui.js?v=59"></script>
+<script src="TemplateData/sfx.js?v=60"></script>
+<script src="TemplateData/ng-words.js?v=60"></script>
+<script src="TemplateData/ui.js?v=60"></script>
 </body>
 </html>

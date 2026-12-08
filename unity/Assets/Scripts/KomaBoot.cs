@@ -48,6 +48,9 @@ public partial class KomaBoot : MonoBehaviour
     readonly Brain[] brains = new Brain[4];
     int endWin = -1; string endWhy = ""; float endT;
     System.Random rng = new System.Random();
+    // 勝ち抜き戦（2026-12-09）: 次の試合の CPU を指定する。cpuFix[i] = {上, 芯, 足, 必殺, パッシブ, 左回転}（null ならランダム）
+    float pAtkMul = 1f, pDefMul = 1f, pStamMul = 1f, pDurStart = 1f;   // コイン（2026-12-09）: 強化の倍率と、修理しなかった時の始まりの耐久（割合）
+    int[][] cpuFix = new int[4][]; float[] cpuSpinMul = { 1f, 1f, 1f, 1f }; float cpuReactMul = 1f;
 
     static readonly Color[] Colors = {
         new Color(0.95f, 0.25f, 0.15f),   // 自分: 朱
@@ -192,6 +195,11 @@ public partial class KomaBoot : MonoBehaviour
                 StartMatch();
                 break;
             case "auto": autoPlayer = N(0) > 0; break;
+            case "cpuset": { int ci = Mathf.Clamp((int)N(0), 1, 3); cpuFix[ci] = new[] { (int)N(1), (int)N(2), (int)N(3), (int)N(4), (int)N(5), (int)N(6) }; cpuSpinMul[ci] = nums.Length > 7 ? N(7) : 1f; break; }   // 勝ち抜き戦: CPU i の装備と回転の量（倍率）
+            case "cpuspin": for (int ci = 1; ci < 4; ci++) cpuSpinMul[ci] = Mathf.Clamp(N(0), 0.3f, 3f); break;   // 勝ち抜き戦: ランダムの CPU 全員の回転の量（倍率）
+            case "pmod": pAtkMul = Mathf.Clamp(N(0), 0.5f, 2f); pDefMul = Mathf.Clamp(N(1), 0.5f, 2f); pStamMul = Mathf.Clamp(N(2), 0.5f, 2f); pDurStart = Mathf.Clamp(N(3), 0.1f, 1f); break;   // 自分のコマ: 攻撃・守り・持久の倍率、パーツの始まりの耐久
+            case "cpuclear": for (int ci = 0; ci < 4; ci++) { cpuFix[ci] = null; cpuSpinMul[ci] = 1f; } cpuReactMul = 1f; break;
+            case "cpureact": cpuReactMul = Mathf.Clamp(N(0), 0.3f, 3f); break;   // 勝ち抜き戦: CPU のダッシュの間（小さいほど手が早い）
             case "spfire": { var kk = komas[(int)N(0)]; TrySpecial(kk, new Vector3(N(1), kk.pos.y, N(2))); break; }   // 検査用: 指定のコマが必殺を撃つ（狙い=世界の点）
             case "dashat": { var kk = komas[(int)N(0)]; TryDash(kk, new Vector3(N(1), kk.pos.y, N(2))); break; }   // 検査用: 指定のコマがダッシュ
             case "frost": komas[(int)N(1)].frostT = N(0); break;
@@ -331,11 +339,19 @@ public partial class KomaBoot : MonoBehaviour
             if (i >= n) { k.root.SetActive(false); k.alive = false; continue; }
             if (i > 0 && practice) { /* 練習: ダミーは PracticeSetup で固定の装備 */ }
             else if (i > 0) { k.Rebuild(rng.Next(Parts.Count), rng.Next(Parts.Count), rng.Next(Parts.Count), mats, rng.NextDouble() < 0.25); k.sp = cpuSpMode >= 0 ? cpuSpMode : rng.Next(11); k.pas = cpuPasMode == -2 ? (rng.NextDouble() < 0.5 ? rng.Next(14) : -1) : cpuPasMode; }
+            if (i > 0 && !practice && cpuFix[i] != null) { var f = cpuFix[i]; k.Rebuild(Mathf.Clamp(f[0], 0, Parts.Count - 1), Mathf.Clamp(f[1], 0, Parts.Count - 1), Mathf.Clamp(f[2], 0, Parts.Count - 1), mats, f[5] > 0); k.sp = Mathf.Clamp(f[3], 0, 10); k.pas = Mathf.Clamp(f[4], -1, 13); }
+            if (i > 0 && !practice) { k.spinMax = Koma.SpinBase * k.st.stamina * cpuSpinMul[i]; }
             float ang = -Mathf.PI / 2 + Mathf.PI / 8 + i * Mathf.PI * 2 / n;
             float r = 11f;
             float x = Mathf.Cos(ang) * r, z = Mathf.Sin(ang) * r;
             k.Place(new Vector3(x, Arena.H(x, z) + 3.5f, z));
             brains[i] = new Brain { react = 0.6f + (float)rng.NextDouble() * 0.6f };
+        }
+        if (!practice)
+        {
+            player.st.atk *= pAtkMul; player.st.def *= pDefMul; player.baseAtk = player.st.atk; player.atk0 = player.st.atk;
+            player.spinMax *= pStamMul; player.spin = player.spinMax;
+            player.pb0 = player.pbm0 * pDurStart; player.pb1 = player.pbm1 * pDurStart; player.pb2 = player.pbm2 * pDurStart;
         }
         countStarted = false;
         if (practice) PracticeSetup();
@@ -600,7 +616,7 @@ public partial class KomaBoot : MonoBehaviour
                 var sb = new StringBuilder();
                 sb.Append("{\"t\":\"e\",\"k\":\"end\",\"win\":").Append(endWin).Append(",\"why\":\"").Append(endWhy).Append("\",\"time\":").Append(F(fightT))
                   .Append(",\"dealt\":").Append(F(player.dealt)).Append(",\"aerial\":").Append(player.aerialHits).Append(",\"specials\":").Append(player.specials)
-                  .Append(",\"dashes\":").Append(player.dashes).Append(",\"spin\":").Append(F(player.SpinRatio))
+                  .Append(",\"dashes\":").Append(player.dashes).Append(",\"kos\":").Append(player.kos).Append(",\"koOut\":").Append(player.koOut).Append(",\"spin\":").Append(F(player.SpinRatio))
                   .Append(",\"rank\":").Append(endWin == 1 ? 1 : Mathf.Max(2, placeAtDeath > 0 ? placeAtDeath : 2)).Append(",\"of\":").Append(totalK).Append("}");
                 Emit(sb.ToString());
             }
@@ -749,7 +765,7 @@ public partial class KomaBoot : MonoBehaviour
         // 2026-11-25「白熱」: 遠くからでも突っ込む・間を短く
         if (k.grounded && k.dashCd <= 0 && dist < 10f && b.react <= 0)
         {
-            dash = true; b.react = 0.5f + (float)rng.NextDouble() * 0.7f;
+            dash = true; b.react = (0.5f + (float)rng.NextDouble() * 0.7f) * (k.isPlayer ? 1f : cpuReactMul);
         }
         // 空中で相手の上近くなら急降下
         if (!k.grounded && k.airDashUsed < 1 && dist < 6f && k.pos.y > t.pos.y + 1f && k.vel.y < 3f) dash = true;
@@ -1047,6 +1063,7 @@ public partial class KomaBoot : MonoBehaviour
         if (!k.alive || phase == "end") return;
         if (PassiveKo(k, why)) return;
         BzOnKill(k);
+        if (!k.isPlayer && k.lastHitter == player && fightT - k.lastHitT < 4f) { player.kos++; if (why == "out" || why == "pit") player.koOut++; }
         k.Knock(why);
         k.koTime = fightT;
         EmitEv("ko", k, 0, why + "\",\"r\":\"" + F(new Vector2(k.pos.x, k.pos.z).magnitude) + "\",\"vy\":\"" + F(k.vel.y) + "\",\"vh\":\"" + F(new Vector2(k.vel.x, k.vel.z).magnitude) + "\",\"ang\":\"" + F(Mathf.Atan2(k.pos.z, k.pos.x) * Mathf.Rad2Deg) + "\",\"lastHit\":\"" + F(fightT - k.lastHitT));

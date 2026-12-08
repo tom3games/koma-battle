@@ -66,7 +66,7 @@ public class Koma
     public float koTime;
     public bool lastGroundRamp; public float lastVy;
     public Color color;
-    public float dealt; public int aerialHits, specials, dashes;
+    public float dealt; public int aerialHits, specials, dashes, kos, koOut;   // kos: 自分が最後に当てて倒した数（koOut はそのうち場外・落下）
     public float lossWall, lossHit, lossDash, lastHitT = -99;
     public int diveTarget = -1;
     public bool left;   // 左回転（逆回り）
@@ -418,7 +418,7 @@ public class Koma
         evoG = 0; evoT = 0; evoCd = 0; slipT = 0; evoShield = false; bzT = 0; bzStagger = 0; bzKills = 0; lastHitter = null;
         st.mass = mass0; baseAtk = atk0; pb0 = pbm0; pb1 = pbm1; pb2 = pbm2; bladeBroken = diskBroken = false;
         spin = spinMax; gauge = 0; dashCd = 0; dashT = 0; airDashUsed = 0; specialPhase = 0; koWhy = ""; shieldT = 0; tornadoT = 0; rushLeft = 0;
-        dealt = 0; aerialHits = 0; specials = 0; dashes = 0; lossWall = 0; lossHit = 0; lossDash = 0; diveTarget = -1; boostCd = 0; System.Array.Clear(spadCd, 0, spadCd.Length); spadHits = 0;
+        dealt = 0; aerialHits = 0; specials = 0; dashes = 0; kos = 0; koOut = 0; lossWall = 0; lossHit = 0; lossDash = 0; diveTarget = -1; boostCd = 0; System.Array.Clear(spadCd, 0, spadCd.Length); spadHits = 0;
         padCd = 0; hitFlash = 0; lastVy = 0; lastHitT = -99; specialT = 0;
         superT = 0; superCd = 0; boardT = 0; fireT = 0; fireCd = 0; hiT = 0; burnSnd = 0; lastShiftT = -9; jumpReq = false; lastFire = new Vector3(0, -999, 0);
         tilt.localRotation = Quaternion.identity; tilt.localScale = Vector3.one; landT = 99f; landAmp = 0; auraT = 0;
