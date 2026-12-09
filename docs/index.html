@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@500;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="TemplateData/ui.css?v=66">
+<link rel="stylesheet" href="TemplateData/ui.css?v=67">
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
@@ -120,6 +120,7 @@
       <div class="set-row"><span>BGM</span><button id="btnBgm" class="btn-sub">オン</button></div>
       <div class="set-row"><span data-en="Sound FX">効果音</span><button id="btnSe" class="btn-sub">オン</button></div>
       <div class="set-row sens-row"><span data-en="Camera sensitivity">カメラ感度</span><div class="sens-box"><input id="sensIn" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="カメラ感度" data-en-aria="Camera sensitivity"><b id="sensV">1.0倍</b></div></div>
+      <div class="set-row"><span data-en="Tutorial">操作の練習</span><button id="btnTut" class="btn-sub" data-en="Play again">もう一度やる</button></div>
       <div class="set-how" id="how"></div>
       <div class="set-row small"><span data-en="Data">記録</span><button id="btnWipe" class="btn-sub">レベルと戦績を消す</button></div>
       <div class="set-credit" data-en="Sound FX: CC0 (Kenney and others) / BGM: made with Suno">効果音: CC0（Kenney ほか）／BGM: Suno で作成</div>
@@ -140,6 +141,7 @@
   <div id="count" class="count"></div>
   <div id="stageTag" class="stage-tag"><small>STAGE</small><span id="stageName"></span><em id="stageDesc"></em></div>
   <div id="specBar" hidden><span class="sp-lbl" data-en="Spectating">観戦中</span><button id="specPrev" aria-label="前の相手" data-en-aria="Previous opponent">&#9664;</button><b id="specName"></b><button id="specNext" aria-label="次の相手" data-en-aria="Next opponent">&#9654;</button><button id="specExit" data-en="To results">結果へ</button></div>
+  <div id="keys" hidden></div>
   <div id="sudden" class="sudden" hidden data-en="Final phase  The outer floor collapses">最終局面　外側の床が崩れる</div>
 </div>
 
@@ -156,6 +158,8 @@
   <div id="prList"><button id="prHead" class="pr-head"><span data-en="Moves to practice">練習する技</span><b id="prCount">0/0</b><i></i></button><ul id="prItems"></ul><button id="prClear" class="pr-clear" data-en="Clear checks">印を消す</button></div>
   </div>
 </div>
+
+<div id="coach" hidden><div id="coDots"></div><b id="coMain"></b><small id="coSub"></small><div class="co-btns"><button id="coSkip" class="pr-btn" data-en="Skip">飛ばす</button><button id="coGo" class="btn-main" hidden data-en="Bronze tier, match 1">ブロンズ級 1戦目へ</button></div></div>
 
 <div id="evoGlow" aria-hidden="true"></div>
 <div id="bzGlow" aria-hidden="true"></div>
@@ -243,10 +247,10 @@
 })();
 window.KB_BUILD = { loader: "Build/docs.loader.js", data: "Build/docs.data.unityweb", framework: "Build/docs.framework.js.unityweb", code: "Build/docs.wasm.unityweb", company: "tom3games", product: "GYRO RAGNAROK", version: "1.0" };
 </script>
-<script src="TemplateData/sfx.js?v=66"></script>
-<script src="TemplateData/ng-words.js?v=66"></script>
-<script src="TemplateData/face-data.js?v=66"></script>
-<script src="TemplateData/face.js?v=66"></script>
-<script src="TemplateData/ui.js?v=66"></script>
+<script src="TemplateData/sfx.js?v=67"></script>
+<script src="TemplateData/ng-words.js?v=67"></script>
+<script src="TemplateData/face-data.js?v=67"></script>
+<script src="TemplateData/face.js?v=67"></script>
+<script src="TemplateData/ui.js?v=67"></script>
 </body>
 </html>

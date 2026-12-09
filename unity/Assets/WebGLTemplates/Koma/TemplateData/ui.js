@@ -282,7 +282,10 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     document.body.classList.toggle('playing', id === 'hud')
     document.body.classList.toggle('on-title', id === 'title')
     $('touch').hidden = !(id === 'hud' && isTouch)
-    $('prac').hidden = !(id === 'hud' && practice)
+    $('prac').hidden = !(id === 'hud' && practice && !tut)
+    document.body.classList.toggle('tut', id === 'hud' && !!tut)
+    if (id !== 'hud' && tut) { tut = null; $('coach').hidden = true }
+    if (id !== 'hud') { clearTimeout(keysT); $('keys').hidden = true }
     document.body.classList.toggle('practice', id === 'hud' && practice)
     if (id !== 'hud') { resetTouch(); $('hint').hidden = true }
     KB.screen = id
@@ -293,6 +296,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     b.disabled = !KB.ready
     b.textContent = KB.ready ? tl('出撃', 'Fight') : tl(`準備中 ${Math.round(progress * 100)}%`, `Loading ${Math.round(progress * 100)}%`)
     $('btnPractice').disabled = !KB.ready
+    $('btnPlay').textContent = tutWant && !KB.ready ? tl(`準備中 ${Math.round(progress * 100)}%`, `Loading ${Math.round(progress * 100)}%`) : tl('はじめる', 'Start')
   }
 
   function ev(m) {
@@ -304,6 +308,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         sendLoadout()
         send(camFor())
         fightBtn()
+        if (tutWant && KB.screen === 'title') tutStart()
         break
       case 'stage': { const t = $('stageTag'); $('stageName').textContent = practice ? tl('練習場', 'Practice Range') : (lang === 'en' && STAGE_EN[m.p | 0]) || m.name || ''; $('stageDesc').textContent = ''; /* 2026-11-30 本人「ステージの説明は出さないで」 */ KB.stage = m.p | 0; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); document.body.classList.add('stage-intro'); setTimeout(() => document.body.classList.remove('stage-intro'), 2600); break }
       case 'count': document.body.classList.remove('stage-intro'); Snd.rate('bgm', 1); countdown(String(m.n), false); Snd.play('tick', { vol: 0.5 }); break
@@ -457,10 +462,11 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       case 'pstat': pracStat(m); break
     }
     if (practice) pracEv(m)
+    if (tut) tutEv(m)
   }
 
   // ---------- タイトル → ハブ（読み込み中から触れる） ----------
-  $('btnPlay').onclick = () => { Snd.init(); Snd.play('ui', { vol: 0.6 }); toHub(curPg) }
+  $('btnPlay').onclick = () => { Snd.init(); Snd.play('ui', { vol: 0.6 }); if (needTut()) { tutStart(); fightBtn(); return } toHub(curPg) }
 
   // ---------- ハブ: ホーム / 装備 / 育成 / 設定 ----------
   let curPg = 'home'
@@ -795,7 +801,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     $('sudden').hidden = true
     tagEls.forEach(t => t && t.remove()); tagEls.length = 0; tagParts.length = 0
     show('hud')
-    if (isTouch && store.get('koma-hint', '') !== '1') showHint()
+    if (isTouch && !tut && store.get('koma-hint', '') !== '1') showHint()
+    keysShow()
     send('move|0,0')
     send(practice ? `practice|1,${pracDummy}` : 'practice|0,0')
     NAMES = NAMES0.slice(); curMatch = null
@@ -892,6 +899,154 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   $('prClear').onclick = () => { pracDone = {}; store.set('koma-prac', '{}'); pracRender() }
   // 画面の外へ出てもキー入力が残らないように、練習から戻る時は上で全部止める
 
+  // ---------- 最初の3分（2026-12-09 v=67 Fable の穴1: 試合中の案内が「必殺 右クリック」だけで、何もしないと10秒で場外負け）----------
+  // 初めての人だけ、練習場の形で1つずつやらせて次へ。読ませる説明は出さない。終わったらブロンズ級の1戦目へ。設定からやり直せる
+  // 保存: koma-tut=1（済み）。前から遊んでいる人（勝ち負けが1つでもある・練習の印がある）は済みとして扱う
+  const TUT_STEPS = [
+    { id: 'move', ja: ['WASD で動く', 'コマを走らせてみる'], en: ['Move with WASD', 'Get your top rolling'], tja: ['左の丸で動く', '左手で倒した方へ進む'], ten: ['Move with the left stick', 'Tilt it the way you want to go'] },
+    { id: 'dash', ja: ['左クリックで的へダッシュ', '止まって押すと近い的へ。動きながらならその向きへ'], en: ['Left click to dash at the target', 'Standing still aims at the nearest target. Moving aims where you go'], tja: ['右を倒して離すとダッシュ', '的の方へ倒して離す。真ん中を軽く押すと近い的へ'], ten: ['Drag right and release to dash', 'Aim at the target and let go. A light tap goes for the nearest'] },
+    { id: 'air', pc: true, at: [0, 0], ja: ['Space で跳んで、空中で左クリック', '真ん中の低い所の的へ、上から落ちる'], en: ['Jump with Space, then left click in the air', 'Drop onto the target in the low middle'] },
+    { id: 'sp', ja: ['右クリックで必殺', '下のゲージが光ったら撃てる'], en: ['Right click for your special', 'Fire it when the gauge glows'], tja: ['光った星で必殺', '右の星を押す'], ten: ['Tap the glowing star for your special', 'The star on the right'] },
+    { id: 'out', at: [20.5, 0], ja: ['的を縁の外へ押し出す', '場外に落ちたら負け。相手も自分も同じ'], en: ['Push the target off the edge', 'Whoever falls out loses. That goes for you too'], tja: ['的を縁の外へ押し出す', '場外に落ちたら負け。相手も自分も同じ'], ten: ['Push the target off the edge', 'Whoever falls out loses. That goes for you too'] },
+  ].filter(s => !(isTouch && s.pc))
+  const TUT_STUCK = 25000   // この時間できなければ「次へ」を目立たせる（飛ばしてもよい）
+  let tut = null   // { i: 段, t0: 段の始まり, x, z: 動いた量を数える前の位置, moved, done }
+  let tutWant = false
+  const tutDone = () => store.get('koma-tut', '') === '1'
+  if (!tutDone() && ((prof.win | 0) + (prof.lose | 0) > 0 || Object.keys(pracDone).length)) store.set('koma-tut', '1')
+  const needTut = () => !tutDone()
+  KB.tut = () => tut && { i: tut.i, id: tut.done ? 'end' : TUT_STEPS[tut.i].id, n: TUT_STEPS.length }
+  function tutStart() {
+    if (!KB.ready) { tutWant = true; return }
+    tutWant = false
+    tut = { i: 0, t0: performance.now(), x: null, z: null, moved: 0, done: false }
+    practice = true; pracDummy = 0; pracSp = pick.sp
+    Snd.init(); Snd.play('ui', { vol: 0.6 })
+    tutRender(); startMatch()
+  }
+  function tutText() {
+    const s = TUT_STEPS[tut.i], en = lang === 'en'
+    return isTouch && s.tja ? (en ? s.ten : s.tja) : (en ? s.en : s.ja)
+  }
+  function tutRender() {
+    const c = $('coach'); if (!tut) { c.hidden = true; return }
+    c.hidden = false; c.classList.remove('ok', 'stuck')
+    if (tut.done) {
+      // PC はマウスが画面に固定されているので、ボタンを押せるように外す（Enter でも進める）
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock()
+      c.classList.add('fin')
+      $('coDots').innerHTML = ''
+      const first = !(prof.lt | 0) && !(prof.ls | 0) && !((prof.win | 0) + (prof.lose | 0))
+      $('coMain').textContent = tl('準備できた', 'You are ready')
+      $('coSub').textContent = first ? tl('勝ち抜き戦ブロンズ級。最後まで回っていた方が勝ち', 'Ladder, Bronze tier. The last top spinning wins') : ''
+      $('coSkip').hidden = true; $('coGo').hidden = false
+      $('coGo').textContent = first ? tl('ブロンズ級 1戦目へ', 'Bronze tier, match 1') : tl('ホームへ', 'Home')
+      tut.first = first
+      return
+    }
+    c.classList.remove('fin')
+    const [a, b] = tutText()
+    $('coDots').innerHTML = TUT_STEPS.map((_, i) => `<i class="${i < tut.i ? 'on' : i === tut.i ? 'cur' : ''}"></i>`).join('')
+    $('coMain').textContent = a; $('coSub').textContent = b
+    $('coSkip').hidden = false; $('coGo').hidden = true
+    $('coSkip').textContent = tl('飛ばす', 'Skip')
+    // 空中の段は的を真ん中の低い所へ（上から落ちやすい）。押し出す段は縁の近く（低い縁の切れ目の手前）へ。内側から押すと外へ出る
+    // 前の段の必殺の当たりが残っている間は待ってから置く
+    if (TUT_STEPS[tut.i].at) { const i0 = tut.i; tutPlaceT = performance.now() + 1000; setTimeout(() => { if (tut && tut.i === i0 && !tut.done) tutPlace() }, 1000) }
+    if (TUT_STEPS[tut.i].id === 'sp') send('gauge|100')
+  }
+  let tutPlaceT = 0
+  function tutPlace() { const a = TUT_STEPS[tut.i].at; tutPlaceT = performance.now(); send(`tp|${a[0]},6,${a[1]},0,0,0,1`) }
+  function tutNext() {
+    if (!tut || tut.done) return
+    const c = $('coach'); c.classList.add('ok'); Snd.play('ui', { vol: 0.6, rate: 1.5 })
+    const i0 = tut.i
+    setTimeout(() => {
+      if (!tut || tut.i !== i0 || tut.done) return
+      tut.i++; tut.t0 = performance.now(); tut.x = null; tut.moved = 0
+      if (tut.i >= TUT_STEPS.length) { tut.done = true; store.set('koma-tut', '1'); store.set('koma-hint', '1') }
+      tutRender()
+    }, 700)
+  }
+  function tutEv(m) {
+    if (!tut || tut.done) return
+    const id = TUT_STEPS[tut.i].id
+    if (id === 'dash' && m.k === 'phit' && m.dash) tutNext()
+    else if (id === 'air' && m.k === 'phit' && m.air) tutNext()
+    else if (id === 'sp' && m.k === 'special' && m.i === 0) tutNext()
+    else if (id === 'out' && m.k === 'ko' && m.i === 1 && m.why === 'out') tutNext()
+  }
+  function tutTick(st) {
+    if (!tut || tut.done || st.ph !== 'fight') return
+    const s = TUT_STEPS[tut.i], me = st.k.find(k => k.i === 0), du = st.k.find(k => k.i === 1)
+    // 練習場はゲージがすぐ3本たまり「極大 長押し」の案内が出る。教える間は1本までにしておく
+    if (me && me.g > 0.4) send('gauge|100')
+    // すり鉢で勝手に転がった分は数えない。動かす操作（WASD・左の丸）をしてからの移動だけ
+    if (s.id === 'move' && me && me.a !== 0 && tut.input) {
+      if (tut.x !== null) tut.moved += Math.hypot(me.wx - tut.x, me.wz - tut.z)
+      tut.x = me.wx; tut.z = me.wz
+      if (tut.moved > 5) tutNext()
+    }
+    // 的が縁の上で止まった（ダッシュは縁の手前で止まるので押し切れない）ら、外へ傾けて落とす
+    if (s.id === 'out' && du && du.a !== 0) { const r = Math.hypot(du.wx, du.wz); if (r > 22.8) { tut.lip = tut.lip || performance.now(); if (performance.now() - tut.lip > 800) { tut.lip = 0; send(`tp|${du.wx},${du.h + 0.2},${du.wz},${du.wx / r * 7},5,${du.wz / r * 7},1`) } } else tut.lip = 0 }
+    // 的が置いた所から離れた（落ちて出直した・押し返した）ら、少し待って置き直す
+    if (s.at && du && du.a !== 0 && performance.now() - tutPlaceT > 3500 && Math.hypot(du.wx - s.at[0], du.wz - s.at[1]) > 5) tutPlace()
+    if (performance.now() - tut.t0 > TUT_STUCK && !$('coach').classList.contains('stuck')) { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); $('coach').classList.add('stuck'); $('coSkip').textContent = tl('次へ', 'Next') }
+  }
+  function tutEnd(go) {
+    tut = null; tutRender()
+    store.set('koma-tut', '1')
+    practice = false; resTok++
+    send('practice|0,0'); send('title'); send('move|0,0'); send('aimoff'); send('brace|0')
+    $('onoma').classList.remove('on'); $('banner').classList.remove('on')
+    if (go) { mode = 'ladder'; store.set('koma-mode', 'ladder'); ladSel = -1; renderLadder(); setTimeout(() => startMatch(), 60) }
+    else toHub('home')
+  }
+  $('coSkip').onclick = () => {
+    if (!tut) return
+    Snd.play('ui', { vol: 0.5 })
+    if ($('coach').classList.contains('stuck')) { tutNext(); return }
+    tut.done = true; store.set('koma-tut', '1'); tutRender()
+  }
+  $('coGo').onclick = () => { Snd.play('ui', { vol: 0.6 }); tutEnd(tut && tut.first) }
+  $('btnTut').onclick = () => { if (!KB.ready) return; Snd.play('ui', { vol: 0.6 }); tutStart() }
+  KB.tutStart = tutStart
+  addEventListener('keydown', e => { if (tut && /^(Key[WASD]|Arrow)/.test(e.code)) tut.input = true }, true)
+  $('stickZone').addEventListener('pointerdown', () => { if (tut) tut.input = true })
+  addEventListener('keydown', e => { if (tut && tut.done && KB.screen === 'hud' && e.code === 'Enter') { e.preventDefault(); $('coGo').click() } })
+
+  // 慣れてから知らせる技（2026-12-09 v=67）: 最初は 移動・ダッシュ・ジャンプ＋必殺 だけ。階級を突破するたびに1組ずつ「新しい技」として出す
+  // koma-tech = 知らせた段（0〜2）。前から遊んでいる人は全部知っている扱い
+  const TECH = [
+    { pc: [['Shift2回', 'Shift x2', '超加速', 'Super boost'], ['F', 'F', '踏ん張り（回転が減る）', 'Brace (spin drains)'], ['右クリック長押し', 'Hold right click', '極大（ゲージ3本）', 'Ultimate (3 gauge bars)']],
+      touch: [['踏ん張り', 'Brace', '押している間 耐える（回転が減る）', 'Hold to resist knockback (spin drains)'], ['星を長押し', 'Hold the star', '極大（ゲージ3本）', 'Ultimate (3 gauge bars)']] },
+    { pc: [['WASD2回', 'WASD x2', 'かち上げ', 'Uppercut tilt'], ['C', 'C', '相手に照準', 'Aim at opponent'], ['Shift', 'Shift', '速く走る', 'Run']],
+      touch: [['外をなぞる', 'Drag outside the stick', '視点を回す', 'Turn the camera']] },
+  ]
+  if (store.get('koma-tech', '') === '' && ((prof.win | 0) + (prof.lose | 0) > 0)) store.set('koma-tech', String(TECH.length))
+  const techLv = () => Math.max(+store.get('koma-tech', '0') || 0, Math.min(TECH.length, prof.lt | 0))
+  function techApply() { document.body.classList.toggle('tech0', techLv() < 1) }
+  // 階級を突破した時に呼ぶ。新しく知らせる技の HTML を返す（無ければ空）
+  function techReveal() {
+    const had = +store.get('koma-tech', '0') || 0, now = Math.min(TECH.length, prof.lt | 0)
+    if (now <= had) return ''
+    store.set('koma-tech', String(now)); techApply()
+    const rows = []
+    for (let i = had; i < now; i++) for (const r of (isTouch ? TECH[i].touch : TECH[i].pc)) rows.push(`<span><b>${tl(r[0], r[1])}</b>${tl(r[2], r[3])}</span>`)
+    return rows.length ? `<div class="rs-tech"><em>${tl('新しい技', 'New moves')}</em>${rows.join('')}</div>` : ''
+  }
+  // PC: 最初のうち（ブロンズ級の間）は試合の始めに3つ＋必殺の操作を数秒だけ出す
+  let keysT = 0
+  function keysShow() {
+    const k = $('keys'); clearTimeout(keysT)
+    if (isTouch || practice || techLv() >= 1) { k.hidden = true; return }
+    k.innerHTML = tl('<span><b>WASD</b>移動</span><span><b>左クリック</b>ダッシュ</span><span><b>Space</b>ジャンプ</span><span><b>右クリック</b>必殺</span>',
+      '<span><b>WASD</b>Move</span><span><b>Left click</b>Dash</span><span><b>Space</b>Jump</span><span><b>Right click</b>Special</span>')
+    k.hidden = false; k.classList.remove('fade')
+    keysT = setTimeout(() => { k.classList.add('fade'); keysT = setTimeout(() => { k.hidden = true }, 600) }, 11000)
+  }
+  techApply()
+
   // ---------- HUD ----------
   const tagEls = []
   let rush = 0, hitVoices = []
@@ -901,6 +1056,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     frames++
     const now = performance.now(); if (now - fpsT > 1000) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; KB.fps = fps }
     if (KB.screen !== 'hud') return
+    if (tut) tutTick(m)
     const t = Math.floor(m.tm)
     $('hudTime').textContent = m.ph === 'count' ? '' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
     { const sw = m.sw === 1
@@ -1055,7 +1211,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         if (next >= 3) {
           gain += 120 + 60 * cm.t
           if (cm.t === (prof.lt | 0)) { prof.lt = cm.t + 1; prof.ls = 0; ladSel = -1 } else { prof.rs = prof.rs || {}; prof.rs[cm.t] = 0 }
-          ldrMsg = `<b>${tl(`${T.n}級 突破`, `${tierName(T)} cleared`)}</b>${cm.t + 1 < TIERS.length ? tl(`次は ${TIERS[cm.t + 1].n}級`, `Next: ${tierName(TIERS[cm.t + 1])}`) : tl('勝ち抜き戦を制覇した', 'You cleared the whole Ladder')}`
+          ldrMsg = `<b>${tl(`${T.n}級 突破`, `${tierName(T)} cleared`)}</b>${cm.t + 1 < TIERS.length ? tl(`次は ${TIERS[cm.t + 1].n}級`, `Next: ${tierName(TIERS[cm.t + 1])}`) : tl('勝ち抜き戦を制覇した', 'You cleared the whole Ladder')}` + techReveal()
         } else {
           if (cm.t === (prof.lt | 0)) prof.ls = next; else { prof.rs = prof.rs || {}; prof.rs[cm.t] = next }
           ldrMsg = `<b>${tl(`${T.n}級　${cm.step + 1}/3 勝ち抜き`, `${tierName(T)}  ${cm.step + 1}/3 won`)}</b>${next === 2 ? tl(`次はボス ${T.boss.n}`, `Next: boss ${T.boss.n}`) : tl('次は2戦目', 'Next: match 2')}`
@@ -1081,7 +1237,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     if (cm) coin = Math.round(coin * 1.5) + (m.win && cm.step >= 2 ? 100 + 50 * cm.t : 0)
     prof.coin = (prof.coin | 0) + coin; m.coin = coin
     const wasDmg = !!prof.dmg
-    if (!m.win) prof.dmg = true
+    // 2026-12-09 v=67: ブロンズ級ではパーツは傷まない（最初の負けで修理40に対し30コインしか出ず、次が耐久7割で詰んでいた）
+    const canDmg = cm ? cm.t >= 1 : (prof.lt | 0) >= 1
+    if (!m.win && canDmg) prof.dmg = true
     // 挑戦: 新しく満たした物を記録（初めての1つは名札にも付ける）
     prof.ach = prof.ach || {}
     const newAch = ACH.filter(a => !prof.ach[a.id] && a.ok(m, matchCpu))
@@ -1105,8 +1263,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       up.hidden = lv1 <= lv0; up.classList.add('wait') }
     $('rsLv').textContent = lv0; $('rsName').textContent = myName() + (msNames()[0] ? tl(`　「${msNames()[0]}」`, `  "${msNames()[0]}"`) : '')
     $('rsGain').textContent = tl(`+${gain} EXP　+${m.coin} コイン`, `+${gain} EXP  +${m.coin} coins`)
-    $('rsDmg').hidden = m.win && !wasDmg
-    $('rsDmg').innerHTML = `<span>${tl(`${m.win ? 'パーツが傷んだまま' : 'パーツが傷んだ'}　次の試合は耐久7割から`, `${m.win ? 'Parts still damaged' : 'Parts damaged'}. Next match starts at 70% durability`)}</span><button id="rsFix" class="btn-sub">${tl('修理', 'Repair')} ${COIN_SVG}${REPAIR}</button>`
+    $('rsDmg').hidden = !prof.dmg
+    $('rsDmg').innerHTML = `<span>${tl(`${m.win || !canDmg ? 'パーツが傷んだまま' : 'パーツが傷んだ'}　次の試合は耐久7割から`, `${m.win || !canDmg ? 'Parts still damaged' : 'Parts damaged'}. Next match starts at 70% durability`)}</span><button id="rsFix" class="btn-sub">${tl('修理', 'Repair')} ${COIN_SVG}${REPAIR}</button>`
     $('rsFix').disabled = (prof.coin | 0) < REPAIR
     $('rsFix').onclick = () => { if (repair()) { $('rsDmg').hidden = true } }
     const bar = $('rsXp'), box = bar.parentNode

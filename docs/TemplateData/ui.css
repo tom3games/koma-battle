@@ -790,3 +790,29 @@ html[lang=en] .slot{grid-template-columns:2.9em 40px 1fr 40px}
 }
 /* ボスの名前は切らずに2行まで折り返す（PC・横画面の5列） */
 .tiers li span{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}
+/* 2026-12-09 v=67 最初の3分（やらせて教える）・最初の操作の帯・新しい技 */
+#coach{position:fixed;left:50%;top:calc(14px + var(--st,0px));transform:translateX(-50%);z-index:9;width:min(560px,92vw);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 14px 12px;background:rgba(12,13,17,.8);clip-path:var(--cut);text-align:center;pointer-events:none}
+#coach b{font-size:22px;font-weight:900;line-height:1.3;letter-spacing:.04em}
+#coach small{font-size:13px;font-weight:700;opacity:.85;line-height:1.4}
+#coDots{display:flex;gap:6px;margin-bottom:2px}
+#coDots i{width:22px;height:5px;background:rgba(255,255,255,.22)}
+#coDots i.on{background:var(--teal)}
+#coDots i.cur{background:var(--gold)}
+#coach .co-btns{display:flex;gap:8px;margin-top:4px}
+#coach button{pointer-events:auto}
+#coSkip{min-height:34px;padding:4px 14px;font-size:12px;opacity:.75}
+#coach.stuck #coSkip{opacity:1;background:var(--red);border-color:var(--red);animation:spglow2 1s ease-in-out infinite}
+#coach.ok b{color:var(--teal)}
+#coach.ok{box-shadow:inset 0 0 0 2px var(--teal)}
+#coach.fin{top:50%;transform:translate(-50%,-50%);padding:18px 16px 18px;gap:8px}
+#coach.fin b{font-size:28px}
+#coGo{min-height:52px}
+body.tut #stageTag{display:none}
+#keys{position:absolute;left:50%;bottom:calc(58px + var(--sb,0px));transform:translateX(-50%);display:flex;gap:14px;padding:6px 14px;background:rgba(12,13,17,.72);clip-path:var(--cut);font-size:13px;font-weight:800;white-space:nowrap;pointer-events:none}
+#keys b{color:var(--gold);margin-right:5px}
+#keys.fade{opacity:0;transition:opacity .6s}
+body.tech0 #tBrace{display:none}
+.rs-tech{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:6px;font-size:13px;font-weight:700}
+.rs-tech em{flex-basis:100%;font-style:normal;font-weight:900;color:var(--teal);letter-spacing:.1em}
+.rs-tech b{color:var(--gold);margin-right:4px}
+@media (max-height:500px){#coach{top:calc(6px + var(--st,0px));padding:6px 12px 8px}#coach b{font-size:18px}#coach small{font-size:12px}#coach.fin b{font-size:22px}}

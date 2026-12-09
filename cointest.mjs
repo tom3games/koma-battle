@@ -1,4 +1,5 @@
 // コイン・修理・強化・アイコンの検査（2026-12-09）。node cointest.mjs [url]
+// 2026-12-09 v=67 からブロンズ級（自由対戦はブロンズ突破まで）では傷まないので lt: 1（シルバー）で始める
 // 1) 負けるとコインが入り、パーツが傷む（結果に修理の帯） 2) 傷んだまま始めると自分のパーツの耐久が7割から
 // 3) 修理でコインが減って傷みが消え、次は満タンから 4) 強化でコインが減り段が上がり、pmod の倍率が上がる 5) アイコンを選ぶと見出しの絵が変わる
 import { open, wait } from './lib.mjs'
@@ -7,7 +8,7 @@ const { b, p, errs } = await open(url, { w: 1280, h: 720 })
 const fails = []
 const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? 'OK  ' : 'NG  ') + m) }
 const prof = () => p.evaluate(() => JSON.parse(localStorage.getItem('koma-prof') || '{}'))
-await p.evaluate(() => { localStorage.setItem('koma-prof', JSON.stringify({ xp: 2000, seen: 10, coin: 500 })); localStorage.setItem('koma-mode', 'free') })
+await p.evaluate(() => { localStorage.setItem('koma-prof', JSON.stringify({ xp: 2000, seen: 10, coin: 500, lt: 1 })); localStorage.setItem('koma-mode', 'free') })
 await p.reload(); await p.waitForFunction(() => window.__kbReady === true, null, { timeout: 180000 })
 await p.click('#btnPlay'); await wait(300)
 ok((await p.textContent('#plCoin')) === '500', '見出しにコイン 500')

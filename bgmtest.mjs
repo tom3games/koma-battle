@@ -7,6 +7,8 @@ const NG = []; const ok = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); if (
 for (const mode of ['key', 'tap-loading', 'muted']) {
   const b = await chromium.launch({ args: GL_ARGS })
   const ctx = await b.newContext({ viewport: { width: 1280, height: 720 } })
+  // 2026-12-09 v=67: 初めての人は「はじめる」で操作の練習に入る。この検査は済みとして始める
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem('koma-tut')) localStorage.setItem('koma-tut', '1') } catch (e) {} })
   if (mode === 'muted') await ctx.addInitScript(() => { try { localStorage.setItem('koma-mute', '1') } catch (e) {} })
   const p = await ctx.newPage(); const errs = []
   p.on('pageerror', e => errs.push(e.message))

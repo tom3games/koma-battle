@@ -5,6 +5,8 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
 const b = await chromium.launch({ args: GL_ARGS })
 for (const [loc, want] of [['ja-JP', 'ja'], ['en-US', 'en'], ['fr-FR', 'en']]) {
   const ctx = await b.newContext({ locale: loc, viewport: { width: 1280, height: 720 } }); const p = await ctx.newPage(); const errs = []
+  // 2026-12-09 v=67: 初めての人は「はじめる」で操作の練習に入る。この検査は済みとして始める
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem('koma-tut')) localStorage.setItem('koma-tut', '1') } catch (e) {} })
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()) })
   await p.goto('http://localhost:5393/'); await p.waitForFunction(() => window.__kbReady, null, { timeout: 120000 })   // Unity の準備前に押すと元から Unity 側にエラーが出るので、準備を待つ
   ok(await p.evaluate(() => document.documentElement.lang) === want, `${loc} は ${want} で始まる`)
