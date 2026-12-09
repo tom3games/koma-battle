@@ -146,7 +146,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const unlockName = ([k, i]) => k === 'dir' ? '左回転のコマ' : k === 'pas' ? `パッシブ「${slotOf(k).parts[i].n}」` : k === 'sp' ? `必殺「${slotOf(k).parts[i].n}」` : `${slotOf(k).name}パーツ「${slotOf(k).parts[i].n}」`
   const levelOf = xp => { let l = 1; for (let i = 1; i < MAXLV; i++) if (xp >= LV_XP[i]) l = i + 1; return l }
   const fracOf = xp => { const l = levelOf(xp); return l >= MAXLV ? 1 : (xp - LV_XP[l - 1]) / (LV_XP[l] - LV_XP[l - 1]) }
-  const prof = { xp: 0, win: 0, lose: 0, seen: 1, name: '', lt: 0, ls: 0, rs: {}, ach: {}, stw: [], title: '', achSeen: 0, coin: 0, up: {}, dmg: false, icon: 0 }
+  const prof = { xp: 0, win: 0, lose: 0, seen: 1, name: '', lt: 0, ls: 0, rs: {}, ach: {}, stw: [], title: '', achSeen: 0, coin: 0, up: {}, dmg: false, icon: 0, sets: [null, null, null], fo: false, face: Object.assign({}, Face.DEFAULT) }
   try { const s = JSON.parse(store.get('koma-prof', 'null')); if (s) Object.assign(prof, s) } catch (e) {}
   { const m = /[?&]lv=(\d+)/.exec(location.search); if (m) { prof.xp = Math.max(prof.xp, LV_XP[Math.min(Math.max(+m[1], 1), MAXLV) - 1]); prof.seen = levelOf(prof.xp) } }
   // プレイヤー名（全角8文字まで・NGワードは保存しない）
@@ -200,6 +200,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const upgCost = lv => 80 + 60 * lv
   const upgLv = k => Math.min(UPG_MAX, (prof.up && prof.up[k]) | 0)
   const ICONS = 8
+  const avaHTML = () => prof.fo ? Face.svg(prof.face, 'face') : `<img src="${iconSrc(prof.icon)}" alt="">`
   const iconSrc = i => `TemplateData/icons/i${Math.max(0, Math.min(ICONS - 1, i | 0))}.webp`
   let mode = store.get('koma-mode', 'ladder') === 'free' ? 'free' : 'ladder'
   let ladSel = -1   // 勝ち抜き戦で選んでいる階級（-1 = いま挑戦中の階級）
@@ -440,10 +441,10 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   function go(pg) {
     curPg = pg; KB.page = pg
     document.querySelectorAll('.pg').forEach(e => e.classList.toggle('on', e.dataset.pg === pg))
-    document.querySelectorAll('#nav button').forEach(e => e.classList.toggle('on', e.dataset.pg === pg))
+    document.querySelectorAll('#nav button').forEach(e => e.classList.toggle('on', e.dataset.pg === (pg === 'face' ? 'set' : pg)))
     if (pg === 'gear') { prof.seen = myLv(); saveProf(); buildSlots() }
     if (pg === 'rec') { prof.achSeen = Object.keys(prof.ach || {}).length; saveProf() }
-    renderHome(); renderGrow(); renderSet(); renderRec(); renderHeader()
+    renderHome(); renderGrow(); renderSet(); renderRec(); renderHeader(); renderFace(); renderSets()
     send(camFor()); sendLoadout(); fightBtn()
   }
   document.querySelectorAll('#nav button').forEach(b => {
@@ -456,7 +457,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     document.querySelector('.pl-name').textContent = myName()
     $('plTitle').textContent = prof.title || ''
     $('plCoin').textContent = prof.coin | 0
-    $('plAva').src = iconSrc(prof.icon)
+    $('plAva').innerHTML = avaHTML()
     $('dotRec').hidden = Object.keys(prof.ach || {}).length <= (prof.achSeen | 0)
     $('plXp').style.width = Math.round(fracOf(prof.xp) * 100) + '%'
     $('plXpTxt').textContent = l >= MAXLV ? '最高レベル' : `次のレベルまで ${LV_XP[l] - prof.xp}`
@@ -491,8 +492,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     $('homeFix').hidden = !prof.dmg
     $('homeFix').innerHTML = `<span>パーツが傷んでいる　耐久7割で始まる</span><button class="btn-sub" ${(prof.coin | 0) < REPAIR ? 'disabled' : ''}>修理 ${REPAIR}</button>`
     $('homeFix').querySelector('button').onclick = () => repair()
-    $('homeLoad').innerHTML = '<h3>いまの編成</h3>' + SLOTS.map(sl => `<button class="ld-row" data-go="gear">${'<span class="ln">' + sl.name + '</span>'}${partArt(sl.key, pick[sl.key])}<span class="lv">${sl.parts[pick[sl.key]].n}</span></button>`).join('')
+    $('homeLoad').innerHTML = '<h3>いまの編成</h3><div class="sets" id="homeSets"></div>' + SLOTS.map(sl => `<button class="ld-row" data-go="gear">${'<span class="ln">' + sl.name + '</span>'}${partArt(sl.key, pick[sl.key])}<span class="lv">${sl.parts[pick[sl.key]].n}</span></button>`).join('')
     $('homeLoad').querySelectorAll('.ld-row').forEach(b => b.onclick = () => { Snd.play('ui', { vol: 0.4 }); go('gear') })
+    renderSets()
     const l = myLv()
     if (l >= MAXLV) $('homeNext').innerHTML = '<h3>育成</h3>すべて解放済み。'
     else $('homeNext').innerHTML = `<h3>次の解放</h3><b>Lv${l + 1}</b>　${UNLOCKS[l + 1].map(unlockName).join('、')}<br>あと ${LV_XP[l] - prof.xp} EXP（勝つと多くもらえる）`
@@ -531,8 +533,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     $('ladder').innerHTML = h
   }
   function renderSet() {
-    $('iconPick').innerHTML = Array.from({ length: ICONS }, (_, i) => `<button class="${(prof.icon | 0) === i ? 'on' : ''}" data-i="${i}" aria-label="アイコン${i + 1}"><img src="${iconSrc(i)}" alt=""></button>`).join('')
-    $('iconPick').querySelectorAll('button').forEach(b => b.onclick = () => { prof.icon = +b.dataset.i; saveProf(); Snd.play('ui', { vol: 0.4 }); renderSet(); renderHeader() })
+    $('icEdit').innerHTML = `<i class="ic-th">${avaHTML()}</i>つくる`
     if (document.activeElement !== $('nameIn')) $('nameIn').value = prof.name
     $('btnSound').textContent = muted ? 'オフ' : 'オン'
     $('how').innerHTML = isTouch
@@ -540,6 +541,79 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       : '<span><b>WASD</b>移動</span><span><b>Shift</b>速く</span><span><b>Shift2回</b>超加速</span><span><b>Space</b>ジャンプ</span><span><b>F</b>踏ん張り（回転が減る）</span><span><b>C</b>相手に照準</span><span><b>マウス</b>視点</span><span><b>左クリック</b>ダッシュ</span><span><b>右クリック</b>必殺（長押しで極大）</span><p>跳んで相手の頭上から落とすと大ダメージ。回転が尽きるか場外で負け。</p>'
   }
 
+  // ---------- 顔づくり ----------
+  const FTABS = [['pre', 'おまかせ'], ['s', '輪郭'], ['e', '目'], ['b', '眉'], ['m', '口'], ['d', 'ひげ'], ['h', '髪'], ['a', '飾り'], ['sk', '肌'], ['hc', '髪色']]
+  let fTab = 's'
+  function renderFace() {
+    if (curPg !== 'face') return
+    const nf = Face.norm(prof.face), box = $('fcOpts'), keep = box.scrollTop
+    $('fcPrev').innerHTML = avaHTML()
+    $('fcTabs').innerHTML = FTABS.map(([k, n]) => `<button role="tab" aria-selected="${k === fTab}" class="${k === fTab ? 'on' : ''}" data-k="${k}">${n}</button>`).join('')
+    $('fcTabs').querySelectorAll('button').forEach(b => b.onclick = () => { fTab = b.dataset.k; Snd.play('ui', { vol: 0.3 }); box.scrollTop = 0; renderFace() })
+    if (fTab === 'pre') box.innerHTML = Array.from({ length: ICONS }, (_, i) => `<button class="${!prof.fo && (prof.icon | 0) === i ? 'on' : ''}" data-i="${i}" aria-label="おまかせ${i + 1}"><img src="${iconSrc(i)}" alt=""></button>`).join('')
+    else box.innerHTML = Array.from({ length: Face.COUNTS[fTab] }, (_, i) => `<button class="${prof.fo && nf[fTab] === i ? 'on' : ''}" data-i="${i}" aria-label="${FTABS.find(t => t[0] === fTab)[1]}${i + 1}">${Face.svg(Object.assign({}, nf, { [fTab]: i }), 'face')}</button>`).join('')
+    box.querySelectorAll('button').forEach(b => b.onclick = () => {
+      const i = +b.dataset.i
+      if (fTab === 'pre') { prof.icon = i; prof.fo = false } else { prof.face = Object.assign(Face.norm(prof.face), { [fTab]: i }); prof.fo = true }
+      saveProf(); Snd.play('ui', { vol: 0.4 }); renderFace(); renderHeader(); renderSet()
+    })
+    box.scrollTop = keep
+  }
+  $('icEdit').onclick = () => { Snd.play('ui', { vol: 0.4 }); go('face') }
+  $('plAva').onclick = () => { Snd.init(); Snd.play('ui', { vol: 0.4 }); go('face') }
+  $('fcBack').onclick = () => { Snd.play('ui', { vol: 0.4 }); go('set') }
+  $('fcRand').onclick = () => { prof.face = Face.random(); prof.fo = true; saveProf(); Snd.play('ui', { vol: 0.4 }); renderFace(); renderHeader(); renderSet() }
+
+  // ---------- 編成の保存（3枠・2026-12-09 v=61） ----------
+  // 持つのは「どれを付けるか」だけ。強化の段や傷みはパーツ側の状態なので入れない。未解放のパーツを含む枠は呼べない
+  const SETKEYS = ['top', 'core', 'leg', 'dir', 'sp', 'pas']
+  const escH = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  let setSel = 0, setNaming = false, setOwT = 0
+  const setEntry = s => s && s.p && typeof s.p === 'object' ? s : null
+  const setOk = s => !!s && SETKEYS.every(k => Number.isInteger(s.p[k]) && s.p[k] >= 0 && s.p[k] < slotOf(k).parts.length && needLv(k, s.p[k]) <= myLv())
+  const setSame = s => !!s && SETKEYS.every(k => s.p[k] === pick[k])
+  function setLoad(i) {
+    const s = setEntry(prof.sets[i]); if (!setOk(s)) return false
+    SETKEYS.forEach(k => { pick[k] = s.p[k] }); store.set('koma-pick2', JSON.stringify(pick))
+    Snd.play('ui', { vol: 0.5 }); renderEverything(); return true
+  }
+  function setSave(i) {
+    const old = setEntry(prof.sets[i]), p = {}; SETKEYS.forEach(k => { p[k] = pick[k] })
+    prof.sets[i] = { n: old ? old.n : `編成${i + 1}`, p }; saveProf(); Snd.play('ui', { vol: 0.5 })
+  }
+  function renderSets() {
+    if (!Array.isArray(prof.sets) || prof.sets.length !== 3) prof.sets = [null, null, null]
+    for (const [id, act] of [['sets', true], ['homeSets', false]]) {
+      const box = $(id); if (!box) continue
+      const chips = prof.sets.map((raw, i) => {
+        const s = setEntry(raw), ok = setOk(s)
+        return `<button class="set-chip${!s ? ' empty' : ''}${s && !ok ? ' lock' : ''}${setSame(s) ? ' cur' : ''}${act && i === setSel ? ' sel' : ''}" data-i="${i}" aria-label="編成${i + 1}">${s ? `<b>${escH(s.n)}</b>${ok ? '' : LOCK_SVG}` : `<b>${i + 1}</b><small>空</small>`}</button>`
+      }).join('')
+      const cur = setEntry(prof.sets[setSel])
+      const acts = !act ? '' : setNaming ? `<input id="setName" type="text" maxlength="6" autocomplete="off" spellcheck="false" aria-label="編成の名前" value="${escH(cur ? cur.n : '')}"><button class="btn-sub" data-a="ok">決定</button>`
+        : `<button class="btn-sub" data-a="save">${setOwT ? 'もう一度で上書き' : '保存'}</button><button class="btn-sub" data-a="name" ${cur ? '' : 'disabled'}>名前</button>`
+      if (act && setNaming && document.activeElement === $('setName')) continue
+      box.innerHTML = `<div class="set-chips">${chips}</div>${act ? `<div class="set-acts">${acts}</div>` : ''}`
+      box.querySelectorAll('.set-chip').forEach(b => b.onclick = () => {
+        const i = +b.dataset.i; setSel = i; setNaming = false; clearTimeout(setOwT); setOwT = 0
+        if (!act) { if (!setLoad(i)) { Snd.play('ui', { vol: 0.4 }); go('gear') } return }
+        if (!setLoad(i)) { Snd.play('ui', { vol: 0.3 }); renderSets() }
+      })
+      box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+        const a = b.dataset.a
+        if (a === 'save') {
+          const s = setEntry(prof.sets[setSel])
+          if (s && !setSame(s) && !setOwT) { setOwT = setTimeout(() => { setOwT = 0; renderSets() }, 3000); renderSets(); return }
+          clearTimeout(setOwT); setOwT = 0; setSave(setSel); renderSets(); renderHome()
+        } else if (a === 'name') { setNaming = true; renderSets(); const el = $('setName'); if (el) { el.focus(); el.select() } }
+        else if (a === 'ok') {
+          const v = $('setName').value.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 6), s = setEntry(prof.sets[setSel])
+          if (s && v && !(window.NG && NG.bad(v))) { s.n = v; saveProf() }
+          setNaming = false; Snd.play('ui', { vol: 0.4 }); renderSets(); renderHome()
+        }
+      })
+    }
+  }
   // ---------- 装備 ----------
   // 1段に1つ、左右で切り替える。まだ解放されていない物は飛ばし、残りの数を鍵で出す
   const usable = sl => sl.parts.map((p, i) => i).filter(i => needLv(sl.key, i) <= myLv())
@@ -593,6 +667,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       return `<div class="st${w > 62 ? ' hi' : ''}"><span>${n}</span><i><u style="width:${w}%"></u></i></div>`
     }).join('')
     store.set('koma-pick2', JSON.stringify(pick))
+    renderSets()
   }
   const ARROW_L = '<svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg>'
   const ARROW_R = '<svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg>'
