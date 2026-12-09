@@ -564,7 +564,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   function renderSet() {
     $('icEdit').innerHTML = `<i class="ic-th">${avaHTML()}</i>つくる`
     if (document.activeElement !== $('nameIn')) $('nameIn').value = prof.name
-    $('btnSound').textContent = muted ? 'オフ' : 'オン'
+    $('btnBgm').textContent = bgmOn ? 'オン' : 'オフ'; $('btnSe').textContent = sfxOn ? 'オン' : 'オフ'
     $('how').innerHTML = isTouch
       ? '<span><b>左</b>スティックで動く（外をなぞると視点）</span><span><b>右</b>倒して離すとダッシュ（空中なら急降下）</span><span><b>星</b>光ったら必殺（長押しで極大）</span><span><b>踏ん張り</b>押している間（左のスティックは離す）</span><p>跳んで相手の頭上から落とすと大ダメージ。回転が尽きるか場外で負け。</p>'
       : '<span><b>WASD</b>移動</span><span><b>Shift</b>速く</span><span><b>Shift2回</b>超加速</span><span><b>Space</b>ジャンプ</span><span><b>F</b>踏ん張り（回転が減る）</span><span><b>C</b>相手に照準</span><span><b>マウス</b>視点</span><span><b>左クリック</b>ダッシュ</span><span><b>右クリック</b>必殺（長押しで極大）</span><p>跳んで相手の頭上から落とすと大ダメージ。回転が尽きるか場外で負け。</p>'
@@ -1135,14 +1135,18 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     crack: [S('75-cc0-breaking-falling-hit-sfx_sfx_breaking_and_falling_bfh1_rock_hit_01'), S('75-cc0-breaking-falling-hit-sfx_sfx_breaking_and_falling_bfh1_rock_falling_04'), S('75-cc0-breaking-falling-hit-sfx_sfx_breaking_and_falling_bfh1_rock_breaking_03')],
     crumble: [S('75-cc0-breaking-falling-hit-sfx_sfx_breaking_and_falling_bfh1_rock_breaking_01'), S('75-cc0-breaking-falling-hit-sfx_sfx_breaking_and_falling_bfh1_rock_falling_01')],
   })
-  let muted = store.get('koma-mute', '0') === '1'
+  // 2026-12-09 本人「設定でBGMと効果音に分けてオンオフ」。右上のボタンは両方まとめて切る・戻す。古い koma-mute=1 は両方オフとして読む
+  const oldMute = store.get('koma-mute', '0') === '1'
+  let bgmOn = store.get('koma-bgm', oldMute ? '0' : '1') === '1', sfxOn = store.get('koma-se', oldMute ? '0' : '1') === '1'
+  let muted = !bgmOn && !sfxOn
   function setSens(v) { camSens = Math.max(0.5, Math.min(2, Math.round(v * 10) / 10)); store.set('koma-sens', String(camSens)); $('sensV').textContent = camSens.toFixed(1) + '倍'; $('sensIn').value = camSens }
   $('sensIn').oninput = e => setSens(+e.target.value)
   setSens(camSens)
-  function applyMute() { Snd.setMute(muted); $('muteX').hidden = !muted; $('muteWave').style.display = muted ? 'none' : ''; $('btnSound').textContent = muted ? 'オフ' : 'オン' }
+  function applyMute() { muted = !bgmOn && !sfxOn; Snd.setParts(bgmOn, sfxOn); Snd.setMute(muted); store.set('koma-bgm', bgmOn ? '1' : '0'); store.set('koma-se', sfxOn ? '1' : '0'); store.set('koma-mute', muted ? '1' : '0'); $('btnBgm').textContent = bgmOn ? 'オン' : 'オフ'; $('btnSe').textContent = sfxOn ? 'オン' : 'オフ'; $('muteX').hidden = !muted; $('muteWave').style.display = muted ? 'none' : '' }
   applyMute()
-  $('btnMute').onclick = () => { muted = !muted; Snd.init(); applyMute(); store.set('koma-mute', muted ? '1' : '0') }
-  $('btnSound').onclick = () => { $('btnMute').onclick() }
+  $('btnMute').onclick = () => { const on = muted; bgmOn = on; sfxOn = on; Snd.init(); applyMute() }
+  $('btnBgm').onclick = () => { bgmOn = !bgmOn; Snd.init(); applyMute() }
+  $('btnSe').onclick = () => { sfxOn = !sfxOn; Snd.init(); applyMute() }
   // 名前: 全角8文字まで。NGは保存せず「その名前は使えません」（言葉は出さない）
   function saveName() {
     const v = cleanName($('nameIn').value); const msg = $('nameMsg')

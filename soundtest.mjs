@@ -1,0 +1,36 @@
+// BGM と効果音のオンオフの検査（2026-12-09 v=64）。node soundtest.mjs
+import { open, wait } from './lib.mjs'
+let fail = 0; const ok = (c, m) => { console.log(c ? 'OK ' : 'NG ', m); if (!c) fail++ }
+for (const [nm, w, h, mobile] of [['pc', 1280, 720, false], ['small', 360, 640, true], ['yoko', 844, 390, true], ['ip', 390, 844, true]]) {
+  const { b, p, errs } = await open('http://localhost:5393/?lv=10', { w, h, mobile })
+  await p.evaluate(() => { localStorage.setItem('koma-hint', '1'); for (const k of ['koma-bgm', 'koma-se']) localStorage.removeItem(k); localStorage.setItem('koma-mute', '0') })
+  await p.reload(); await p.waitForFunction(() => window.__kbReady === true, null, { timeout: 180000 })
+  await p.click('#btnPlay'); await wait(300)
+  await p.click('#nav button[data-pg="set"]').catch(async () => { await p.click('#nav button:last-child') }); await wait(300)
+  ok(await p.isVisible('#btnBgm') && await p.isVisible('#btnSe'), nm + ' 設定に BGM と効果音')
+  const over = await p.evaluate(() => [...document.querySelectorAll('#btnBgm,#btnSe')].some(e => { const r = e.closest('.set-row').getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 }))
+  ok(!over, nm + ' はみ出さない')
+  const st = () => p.evaluate(() => ({ b: document.getElementById('btnBgm').textContent, s: document.getElementById('btnSe').textContent, bg: Snd.bgmSw && Snd.bgmSw.gain.value, sg: Snd.sfxSw && Snd.sfxSw.gain.value, m: Snd.master && Snd.master.gain.value, x: document.getElementById('muteX').hidden, bgm: !!(Snd.loops.bgm && Snd.loops.bgm.node) }))
+  ok((await st()).b === 'オン' && (await st()).s === 'オン', nm + ' 初期は両方オン')
+  await p.click('#btnBgm'); await wait(600)
+  let s = await st(); ok(s.b === 'オフ' && s.bg === 0 && s.sg === 1 && s.m > 0 && s.x === true, nm + ' BGM だけオフ ' + JSON.stringify(s))
+  await p.click('#btnSe'); await wait(200)
+  s = await st(); ok(s.s === 'オフ' && s.sg === 0 && s.m === 0 && s.x === false, nm + ' 両方オフで右上も消音 ' + JSON.stringify(s))
+  await p.click('#btnBgm'); await wait(200)
+  s = await st(); ok(s.bg === 1 && s.sg === 0 && s.m > 0 && s.x === true, nm + ' BGM だけ戻す ' + JSON.stringify(s))
+  await p.reload(); await p.waitForFunction(() => window.__kbReady === true, null, { timeout: 180000 })
+  ok(await p.evaluate(() => localStorage.getItem('koma-bgm') === '1' && localStorage.getItem('koma-se') === '0'), nm + ' 保存')
+  await p.click('#btnPlay'); await wait(300); await p.click('#nav button[data-pg="set"]').catch(() => {}); await wait(300)
+  s = await st(); ok(s.b === 'オン' && s.s === 'オフ', nm + ' 読み直しても残る ' + JSON.stringify(s))
+  await p.evaluate(() => document.getElementById('btnMute').click()); await wait(200)
+  s = await st(); ok(s.b === 'オフ' && s.s === 'オフ' && s.m === 0, nm + ' 右上で全部消す')
+  await p.evaluate(() => document.getElementById('btnMute').click()); await wait(200)
+  s = await st(); ok(s.b === 'オン' && s.s === 'オン' && s.bg === 1 && s.sg === 1, nm + ' 右上で全部戻す')
+  // 古い保存（koma-mute=1 だけ）は両方オフ
+  await p.evaluate(() => { localStorage.removeItem('koma-bgm'); localStorage.removeItem('koma-se'); localStorage.setItem('koma-mute', '1') })
+  await p.reload(); await p.waitForFunction(() => window.__kbReady === true, null, { timeout: 180000 })
+  ok(await p.evaluate(() => Snd.muted === true && Snd.bgmOn === false && Snd.sfxOn === false), nm + ' 古い消音の保存は両方オフ')
+  ok(errs.length === 0, nm + ' エラー0 ' + errs.slice(0, 2).join(' | '))
+  await b.close()
+}
+console.log(fail ? `NG ${fail}` : 'ALL OK'); process.exit(fail ? 1 : 0)
