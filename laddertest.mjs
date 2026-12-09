@@ -4,11 +4,12 @@
 import { open, wait } from './lib.mjs'
 const url = process.argv[2] || 'http://localhost:5393/?lv=10'
 const { b, p, errs } = await open(url, { w: 1280, h: 720, keepMode: true })
+const EN = /lang=en/.test(url)   // 英語の検査は URL に lang=en を付ける
 const fails = []
 const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? 'OK  ' : 'NG  ') + m) }
 await p.click('#btnPlay'); await wait(300)
 ok(await p.evaluate(() => document.querySelector('#modeSeg .on').dataset.m) === 'ladder', '最初は勝ち抜き戦')
-ok(/ブロンズ級/.test(await p.textContent('#ldrBox')), 'ブロンズ級が出る')
+ok((EN ? /Bronze Tier/ : /ブロンズ級/).test(await p.textContent('#ldrBox')), 'ブロンズ級が出る')
 ok(await p.isHidden('#selVs'), '勝ち抜き戦では相手の数を選ばない')
 async function play(maxTries = 6) {
   for (let i = 0; i < maxTries; i++) {
@@ -21,7 +22,7 @@ async function play(maxTries = 6) {
     await p.evaluate(() => { KB.send('auto|1'); KB.send('timescale|4') })
     if (m.boss) {
       await p.waitForFunction(() => document.querySelector('.tag.boss'), null, { timeout: 30000 }).catch(() => {})
-      ok(await p.evaluate(() => { const t = document.querySelector('.tag.boss span'); return t && t.textContent === 'スティール・バロン' }), 'ボス戦で名札がボスの名前')
+      ok(await p.evaluate(en => { const t = document.querySelector('.tag.boss span'); return t && t.textContent === (en ? 'Steel Baron' : 'スティール・バロン') }, EN), 'ボス戦で名札がボスの名前')
     }
     await p.waitForFunction(() => window.KB.result, null, { timeout: 400000 })
     const r = await p.evaluate(() => ({ ...KB.result, ldr: document.querySelector('#rsLdr').textContent, again: document.querySelector('#btnAgain').textContent, ach: document.querySelector('#rsAch').textContent, prof: JSON.parse(localStorage.getItem('koma-prof')) }))
@@ -37,7 +38,7 @@ async function play(maxTries = 6) {
 for (let s = 0; s < 3; s++) { const r = await play(); ok(!!r, `ブロンズ ${s + 1}戦目を勝ち抜けた`); if (!r) break }
 const prof = await p.evaluate(() => JSON.parse(localStorage.getItem('koma-prof')))
 ok(prof.lt === 1 && prof.ls === 0, 'ブロンズ級を突破してシルバー級へ')
-ok(/シルバー級/.test(await p.textContent('#ldrBox')), 'ホームにシルバー級')
+ok((EN ? /Silver Tier/ : /シルバー級/).test(await p.textContent('#ldrBox')), 'ホームにシルバー級')
 ok(Object.keys(prof.ach || {}).length >= 1, '挑戦が1つ以上記録された: ' + Object.keys(prof.ach || {}).join(','))
 // 自由対戦へ戻すと指定が消える
 await p.click('#modeSeg button[data-m="free"]'); await wait(200)

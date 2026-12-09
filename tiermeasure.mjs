@@ -4,6 +4,7 @@ import { open, wait } from './lib.mjs'
 const N = +(process.argv[2] || 4), url = process.argv[3] || 'http://localhost:5393/?lv=10'
 const { b, p, errs } = await open(url, { w: 480, h: 270 })
 await p.click('#btnPlay'); await wait(200)
+if (process.env.BOSSOFF) await p.evaluate(() => { window.__bossoff = true })   // 技を止めた比べ用
 if (process.env.PMOD) await p.evaluate(v => { window.__pmod = v }, process.env.PMOD)   // 例 PMOD=1.15,1.15,1.15,1（強化の途中）
 const rows = []
 const ONLY = process.env.ONLY ? process.env.ONLY.split(' ').map(x => x.split('-').map(Number)) : null   // 例 ONLY='1-0 1-2'
@@ -13,7 +14,7 @@ for (let t = 0; t < 5; t++) for (let s = 0; s < 3; s++) {
   for (let i = 0; i < N; i++) {
     await p.evaluate(({ t, s }) => {
       const mt = KB_T.tierMatch(t, s); KB.result = null; KB.events.length = 0
-      KB.send('cpuclear'); KB.send('stage|' + mt.st); KB.send('cpureact|' + mt.r); KB.send('cpuspin|' + mt.s)
+      KB.send('cpuclear'); KB.send('bossoff|' + (window.__bossoff ? 1 : 0)); KB.send('stage|' + mt.st); KB.send('cpureact|' + mt.r); KB.send('cpuspin|' + mt.s)
       if (mt.boss) KB.send(`cpuset|1,${mt.boss.p.join(',')},${mt.boss.s}`)
       KB.send('pmod|' + (window.__pmod || '1,1,1,1')); KB.send('practice|0,0'); KB.send(`start|0,0,0,${mt.c},0,0,-1`)
     }, { t, s })

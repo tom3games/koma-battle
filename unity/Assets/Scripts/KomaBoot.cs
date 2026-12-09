@@ -196,11 +196,25 @@ public partial class KomaBoot : MonoBehaviour
                 StartMatch();
                 break;
             case "auto": autoPlayer = N(0) > 0; break;
-            case "cpuset": { int ci = Mathf.Clamp((int)N(0), 1, 3); cpuFix[ci] = new[] { (int)N(1), (int)N(2), (int)N(3), (int)N(4), (int)N(5), (int)N(6) }; cpuSpinMul[ci] = nums.Length > 7 ? N(7) : 1f; break; }   // 勝ち抜き戦: CPU i の装備と回転の量（倍率）
+            case "cpuset": { int ci = Mathf.Clamp((int)N(0), 1, 3); cpuFix[ci] = new[] { (int)N(1), (int)N(2), (int)N(3), (int)N(4), (int)N(5), (int)N(6) }; cpuSpinMul[ci] = nums.Length > 7 ? N(7) : 1f; bossTierSet[ci] = nums.Length > 8 ? (int)N(8) : BossTierFromSp(cpuFix[ci][3]); break; }   // 勝ち抜き戦: CPU i の装備と回転の量（倍率）
             case "cpuspin": for (int ci = 1; ci < 4; ci++) cpuSpinMul[ci] = Mathf.Clamp(N(0), 0.3f, 3f); break;   // 勝ち抜き戦: ランダムの CPU 全員の回転の量（倍率）
             case "gmod": pGaugeMul = Mathf.Clamp(N(0), 0.8f, 1.5f); break;
             case "pmod": pAtkMul = Mathf.Clamp(N(0), 0.5f, 2f); pDefMul = Mathf.Clamp(N(1), 0.5f, 2f); pStamMul = Mathf.Clamp(N(2), 0.5f, 2f); pDurStart = Mathf.Clamp(N(3), 0.1f, 1f); break;   // 自分のコマ: 攻撃・守り・持久の倍率、パーツの始まりの耐久
-            case "cpuclear": for (int ci = 0; ci < 4; ci++) { cpuFix[ci] = null; cpuSpinMul[ci] = 1f; } cpuReactMul = 1f; break;
+            case "cpuclear": for (int ci = 0; ci < 4; ci++) { cpuFix[ci] = null; cpuSpinMul[ci] = 1f; bossTierSet[ci] = -1; bs[ci] = null; } cpuReactMul = 1f; break;
+            case "proj": {   // 検査用: ステージの縁の32点を画面に写した座標（x, y, 手前=1/後ろ=0）
+                var sbp = new System.Text.StringBuilder("{\"t\":\"e\",\"k\":\"proj\",\"a\":" + F(cam.aspect) + ",\"v\":[");
+                for (int pi = 0; pi < 32; pi++)
+                {
+                    float an = pi * Mathf.PI * 2f / 32f, rr = Arena.RNow - 0.8f; float px = Mathf.Cos(an) * rr, pz = Mathf.Sin(an) * rr;
+                    float ph = Arena.H(px, pz); if (ph < -100) ph = 0f;
+                    var vp = cam.WorldToViewportPoint(new Vector3(px, ph, pz));
+                    if (pi > 0) sbp.Append(',');
+                    sbp.Append('[').Append(F(vp.x)).Append(',').Append(F(vp.y)).Append(',').Append(vp.z > 0 ? 1 : 0).Append(']');
+                }
+                sbp.Append("]}"); Emit(sbp.ToString()); break; }
+            case "portrait": PortraitEdgePull = N(0); PortraitFov = N(1); break;   // 検査用
+            case "bossoff": bossOff = N(0) > 0; break;   // 検査用: ボスの技を止める（強さの比べ用）
+            case "bossmove": { int ci = Mathf.Clamp((int)N(0), 1, 3); if (bs[ci] != null) bs[ci].force = (int)N(1); break; }   // 検査用: ボスの技を今すぐ出す（0 急降下 1 ジグザグ 2 体当たり）
             case "cpureact": cpuReactMul = Mathf.Clamp(N(0), 0.3f, 3f); break;   // 勝ち抜き戦: CPU のダッシュの間（小さいほど手が早い）
             case "spfire": { var kk = komas[(int)N(0)]; TrySpecial(kk, new Vector3(N(1), kk.pos.y, N(2))); break; }   // 検査用: 指定のコマが必殺を撃つ（狙い=世界の点）
             case "dashat": { var kk = komas[(int)N(0)]; TryDash(kk, new Vector3(N(1), kk.pos.y, N(2))); break; }   // 検査用: 指定のコマがダッシュ
@@ -348,6 +362,7 @@ public partial class KomaBoot : MonoBehaviour
             float x = Mathf.Cos(ang) * r, z = Mathf.Sin(ang) * r;
             k.Place(new Vector3(x, Arena.H(x, z) + 3.5f, z));
             brains[i] = new Brain { react = 0.6f + (float)rng.NextDouble() * 0.6f };
+            BossStart(i);
         }
         if (!practice)
         {
@@ -684,6 +699,7 @@ public partial class KomaBoot : MonoBehaviour
     {
         var b = brains[k.idx];
         move = Vector2.zero; dash = false; special = false;
+        if (bs[k.idx] != null && BossThink(k, dt, out move, out dash)) return;
         if (DodgeStrike(k, out move)) return;
         b.retarget -= dt; b.react -= dt; b.think -= dt;
         if (b.target < 0 || b.retarget <= 0 || !komas[b.target].alive)
@@ -1921,6 +1937,7 @@ public partial class KomaBoot : MonoBehaviour
     bool camShotOn; Vector3 camShotPos, camShotLook;
     float camIdleT; public float RecenterHalf = 1.0f; const float RecenterIdle = 0.6f, RecenterR = 0.68f;
     Vector3 camVel, camLook;
+    public float PortraitEdgePull = 1.0f, PortraitFov = 72f;   // 縦画面: 外周で引く量・視野（縦の角度）
     float camYaw, camElev = 0.43f, fovKick, camFov = 60f; bool camInit, mouseLook, sprint; float touchLookT;
     // 操作の向きをカメラ基準にする（上＝カメラの向いている前）
     Vector2 CamRel(Vector2 v)
@@ -2014,6 +2031,13 @@ public partial class KomaBoot : MonoBehaviour
         }
         Vector3 fwd = new Vector3(Mathf.Sin(camYaw), 0, Mathf.Cos(camYaw));
         float portrait = cam.aspect < 1.2f ? Mathf.Lerp(1.45f, 1f, Mathf.InverseLerp(0.45f, 1.2f, cam.aspect)) : 1f;
+        // 2026-12-10 本人「キングズヒルで端っこが見えなかった」: 縦画面は横の視野が狭く、縁の近くでは両脇の縁が画面の外に出る。縦画面だけ、外周へ寄るほど引く（全ステージ・横画面とPCは変えない）
+        if (cam.aspect < 1.2f)
+        {
+            float pw = Mathf.InverseLerp(1.2f, 0.45f, cam.aspect);
+            float rp0 = new Vector2(p.x, p.z).magnitude;
+            portrait *= 1f + PortraitEdgePull * pw * Mathf.Clamp01((rp0 - Arena.RNow * 0.35f) / (Arena.RNow * 0.45f));
+        }
         float baseY = Mathf.Max(p.y, -3f);
         float camD = 7.9f * Mathf.Lerp(1f, 0.62f, camClose);
         Vector3 want3 = new Vector3(p.x, baseY, p.z) + (-fwd * Mathf.Cos(camElev) + Vector3.up * Mathf.Sin(camElev)) * camD * portrait;
@@ -2037,7 +2061,7 @@ public partial class KomaBoot : MonoBehaviour
         if (camShotOn) { camRig.position = camShotPos; camLook = camShotLook; off = Vector3.zero; }   // 検査の写真用（camshot）
         cam.transform.localPosition = off;
         cam.transform.rotation = Quaternion.LookRotation(camLook - camRig.position + (camShotOn ? new Vector3(0, 0, 0.001f) : Vector3.zero));
-        float fovWant = (cam.aspect < 1.2f ? 66f : 60f) + Mathf.Clamp01((hv.magnitude - 10f) / 15f) * 8f;
+        float fovWant = (cam.aspect < 1.2f ? Mathf.Lerp(66f, PortraitFov, Mathf.InverseLerp(1.2f, 0.45f, cam.aspect)) : 60f) + Mathf.Clamp01((hv.magnitude - 10f) / 15f) * 8f;
         camFov = Mathf.Lerp(camFov, fovWant, 1 - Mathf.Exp(-6f * realDt));
         cam.fieldOfView = camFov - fovKick;
         fovKick = Mathf.Max(0, fovKick - realDt * 22f);
@@ -2097,6 +2121,7 @@ public partial class KomaBoot : MonoBehaviour
               .Append(",\"ps\":").Append(k.pas).Append(",\"wg\":").Append(k.WingsOn ? 1 : 0).Append(",\"rg\":").Append(k.rage ? 1 : 0).Append(",\"sn\":").Append(k.stampN).Append(",\"lf\":").Append(k.left ? 1 : 0)
               .Append(",\"p\":[").Append(k.top).Append(',').Append(k.core).Append(',').Append(k.leg).Append("]")
               .Append(",\"why\":\"").Append(k.koWhy).Append("\"").Append(",\"tg\":").Append(brains[k.idx] != null ? brains[k.idx].target : -1).Append(",\"spd\":").Append(k.spadHits).Append(",\"vy\":").Append(F(k.vel.y));
+            if (bs[k.idx] != null) sb.Append(",\"bm\":[").Append(bs[k.idx].tier).Append(',').Append(bs[k.idx].mode).Append(',').Append(bs[k.idx].move).Append(',').Append(bs[k.idx].cnt[0]).Append(',').Append(bs[k.idx].cnt[1]).Append(',').Append(bs[k.idx].cnt[2]).Append(',').Append(F(fightT)).Append(']');
             if (debugState && k.idx == 0) sb.Append(",\"fx\":[").Append(cSpark).Append(',').Append(cDust).Append(',').Append(cFleck).Append(',').Append(cWave).Append(',').Append(cFire).Append(',').Append(cPulse).Append(',').Append(sparks.particleCount).Append(',').Append(dust.particleCount).Append(',').Append(fireP.particleCount).Append(',').Append(ActiveWaves()).Append(',').Append(chains.Count).Append(',').Append(ActiveRings()).Append("]");
             if (debugState) sb.Append(",\"dg\":[").Append(F(k.dashStop)).Append(',').Append(F(k.dashGuardT)).Append(',').Append(F(k.dashBrakeT)).Append("]");
             if (debugState) sb.Append(",\"wh\":").Append(F(Arena.WallH(k.pos.x, k.pos.z))).Append(",\"cc\":").Append(F(k.clingCd)).Append(",\"wy\":").Append(F(k.pos.y)).Append(",\"tl\":").Append(F(k.TiltDeg)).Append(",\"L\":[").Append(F(k.lossHit)).Append(',').Append(F(k.lossWall)).Append(',').Append(F(k.lossDash)).Append(',').Append(F(k.spinMax)).Append("]");

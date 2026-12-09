@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@500;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="TemplateData/ui.css?v=64">
+<link rel="stylesheet" href="TemplateData/ui.css?v=65">
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
@@ -39,25 +39,25 @@
 <div id="title" class="scr">
   <div class="tt-block">
     <div class="tt-kicker">GYRO RAGNAROK</div>
-    <h1 class="tt-name">ジャイロ<br>ラグナロク</h1>
-    <p class="tt-lead">自分がコマになる。跳んで、上から落とせ。</p>
-    <div class="tt-btns"><button id="btnPlay" class="btn-main">はじめる</button><button id="btnPractice" class="btn-sub" disabled>練習</button></div>
+    <h1 class="tt-name" data-en="GYRO<br>RAGNAROK">ジャイロ<br>ラグナロク</h1>
+    <p class="tt-lead" data-en="You are the spinning top. Jump, then drop on them.">自分がコマになる。跳んで、上から落とせ。</p>
+    <div class="tt-btns"><button id="btnPlay" class="btn-main" data-en="Start">はじめる</button><button id="btnPractice" class="btn-sub" data-en="Practice" disabled>練習</button></div>
   </div>
 </div>
 
 <div id="hub" class="scr" hidden>
   <div id="hdr">
-    <button class="pl-ava" id="plAva" aria-label="顔をつくる"></button>
+    <button class="pl-ava" id="plAva" aria-label="顔をつくる" data-en-aria="Create face"></button>
     <div class="pl-badge"><small>Lv</small><b id="plLv">1</b></div>
     <div class="pl-info"><span class="pl-name">あなた</span><span class="pl-title" id="plTitle"></span><i class="xpbar"><u id="plXp"></u></i><small id="plXpTxt"></small></div>
     <div class="pl-coin"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#d9a441" stroke="#7a5510" stroke-width="1.5"/><circle cx="10" cy="10" r="5" fill="none" stroke="#7a5510" stroke-width="1.5"/><path d="M10 7.5v5" stroke="#7a5510" stroke-width="1.5"/></svg><b id="plCoin">0</b></div>
   </div>
-  <nav id="nav" aria-label="メニュー">
-    <button data-pg="home" class="on"><svg viewBox="0 0 24 24"><path d="M13.5 2L5 13.5h6L10 22l9-12h-6.2z" fill="currentColor"/></svg><span>バトル</span></button>
-    <button data-pg="gear"><svg viewBox="0 0 24 24"><path d="M12 2.5l8 4.6v9.8l-8 4.6-8-4.6V7.1z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>装備</span><i class="dot" id="dotGear" hidden></i></button>
-    <button data-pg="grow"><svg viewBox="0 0 24 24"><path d="M5 18l7-7 7 7M5 11l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"/></svg><span>育成</span></button>
-    <button data-pg="rec"><svg viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 0 1-10 0z M7 5H3.5v1.5A3.5 3.5 0 0 0 7 10 M17 5h3.5v1.5A3.5 3.5 0 0 1 17 10 M12 13v4 M8 21h8l-1-4H9z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>挑戦</span><i class="dot" id="dotRec" hidden></i></button>
-    <button data-pg="set"><svg viewBox="0 0 24 24"><path d="M3 7h11M18 7h3M3 17h3M10 17h11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/><circle cx="16" cy="7" r="2.4" fill="currentColor"/><circle cx="8" cy="17" r="2.4" fill="currentColor"/></svg><span>設定</span></button>
+  <nav id="nav" aria-label="メニュー" data-en-aria="Menu">
+    <button data-pg="home" class="on"><svg viewBox="0 0 24 24"><path d="M13.5 2L5 13.5h6L10 22l9-12h-6.2z" fill="currentColor"/></svg><span data-en="Battle">バトル</span></button>
+    <button data-pg="gear"><svg viewBox="0 0 24 24"><path d="M12 2.5l8 4.6v9.8l-8 4.6-8-4.6V7.1z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span data-en="Gear">装備</span><i class="dot" id="dotGear" hidden></i></button>
+    <button data-pg="grow"><svg viewBox="0 0 24 24"><path d="M5 18l7-7 7 7M5 11l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"/></svg><span data-en="Upgrade">育成</span></button>
+    <button data-pg="rec"><svg viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 0 1-10 0z M7 5H3.5v1.5A3.5 3.5 0 0 0 7 10 M17 5h3.5v1.5A3.5 3.5 0 0 1 17 10 M12 13v4 M8 21h8l-1-4H9z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span data-en="Goals">挑戦</span><i class="dot" id="dotRec" hidden></i></button>
+    <button data-pg="set"><svg viewBox="0 0 24 24"><path d="M3 7h11M18 7h3M3 17h3M10 17h11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/><circle cx="16" cy="7" r="2.4" fill="currentColor"/><circle cx="8" cy="17" r="2.4" fill="currentColor"/></svg><span data-en="Settings">設定</span></button>
   </nav>
 
   <section class="pg on" id="pgHome" data-pg="home">
@@ -68,10 +68,10 @@
       <div class="card fix" id="homeFix" hidden></div>
     </div>
     <div class="home-go">
-      <div class="mode-seg" id="modeSeg" role="group" aria-label="遊び方"><button data-m="ladder">勝ち抜き戦</button><button data-m="free">自由対戦</button></div>
+      <div class="mode-seg" id="modeSeg" role="group" aria-label="遊び方" data-en-aria="Mode"><button data-m="ladder" data-en="Ladder">勝ち抜き戦</button><button data-m="free" data-en="Free Battle">自由対戦</button></div>
       <div class="ldr-box" id="ldrBox"></div>
       <div class="sel-vs" id="selVs">
-        <div class="vs-label">相手</div>
+        <div class="vs-label" data-en="Opponents">相手</div>
         <div class="vs-pick" id="vsPick">
           <button data-n="1">1</button><button data-n="2" class="on">2</button><button data-n="3">3</button>
         </div>
@@ -82,7 +82,7 @@
 
   <section class="pg" id="pgGear" data-pg="gear">
     <div class="sel-panel">
-      <div class="sel-head">コマを組む</div>
+      <div class="sel-head" data-en="Build Your Top">コマを組む</div>
       <div class="sets" id="sets"></div>
       <div id="slots"></div>
     </div>
@@ -104,29 +104,30 @@
 
   <section class="pg" id="pgRec" data-pg="rec">
     <div class="rec-card">
-      <h3>勝ち抜き戦</h3>
+      <h3 data-en="Ladder">勝ち抜き戦</h3>
       <ol class="tiers" id="tierList"></ol>
-      <h3>挑戦<span id="achCount"></span></h3>
+      <h3><span data-en="Challenges">挑戦</span><span id="achCount"></span></h3>
       <ul class="ach" id="achList"></ul>
     </div>
   </section>
 
   <section class="pg" id="pgSet" data-pg="set">
     <div class="set-card">
-      <div class="set-row nm-row"><span>なまえ</span><div class="nm-box"><input id="nameIn" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="あなた" aria-label="なまえ"><button id="btnName" class="btn-sub">決定</button></div></div>
+      <div class="set-row nm-row"><span data-en="Name">なまえ</span><div class="nm-box"><input id="nameIn" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="あなた" data-en-ph="You" aria-label="なまえ" data-en-aria="Name"><button id="btnName" class="btn-sub" data-en="OK">決定</button></div></div>
       <div class="nm" id="nameMsg"></div>
-      <div class="set-row ic-row"><span>アイコン</span><button id="icEdit" class="btn-sub ic-edit" aria-label="顔をつくる"></button></div>
+      <div class="set-row ic-row"><span data-en="Icon">アイコン</span><button id="icEdit" class="btn-sub ic-edit" aria-label="顔をつくる" data-en-aria="Create face"></button></div>
+      <div class="set-row"><span data-en="Language">言語</span><div class="lang-seg" id="langSeg" role="group" aria-label="言語"><button class="btn-sub" data-l="ja">日本語</button><button class="btn-sub" data-l="en">English</button></div></div>
       <div class="set-row"><span>BGM</span><button id="btnBgm" class="btn-sub">オン</button></div>
-      <div class="set-row"><span>効果音</span><button id="btnSe" class="btn-sub">オン</button></div>
-      <div class="set-row sens-row"><span>カメラ感度</span><div class="sens-box"><input id="sensIn" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="カメラ感度"><b id="sensV">1.0倍</b></div></div>
+      <div class="set-row"><span data-en="Sound FX">効果音</span><button id="btnSe" class="btn-sub">オン</button></div>
+      <div class="set-row sens-row"><span data-en="Camera sensitivity">カメラ感度</span><div class="sens-box"><input id="sensIn" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="カメラ感度" data-en-aria="Camera sensitivity"><b id="sensV">1.0倍</b></div></div>
       <div class="set-how" id="how"></div>
-      <div class="set-row small"><span>記録</span><button id="btnWipe" class="btn-sub">レベルと戦績を消す</button></div>
-      <div class="set-credit">効果音: CC0（Kenney ほか）／BGM: Suno で作成</div>
+      <div class="set-row small"><span data-en="Data">記録</span><button id="btnWipe" class="btn-sub">レベルと戦績を消す</button></div>
+      <div class="set-credit" data-en="Sound FX: CC0 (Kenney and others) / BGM: made with Suno">効果音: CC0（Kenney ほか）／BGM: Suno で作成</div>
     </div>
   </section>
   <section class="pg" id="pgFace" data-pg="face">
     <div class="face-card">
-      <div class="fc-prev"><span id="fcPrev" class="fc-big"></span><div class="fc-btns"><button id="fcRand" class="btn-sub">ランダム</button><button id="fcBack" class="btn-sub">戻る</button></div></div>
+      <div class="fc-prev"><span id="fcPrev" class="fc-big"></span><div class="fc-btns"><button id="fcRand" class="btn-sub" data-en="Random">ランダム</button><button id="fcBack" class="btn-sub" data-en="Back">戻る</button></div></div>
       <div class="fc-edit"><div class="fc-tabs" id="fcTabs" role="tablist"></div><div class="fc-opts" id="fcOpts"></div></div>
     </div>
   </section>
@@ -135,24 +136,24 @@
 <div id="hud" class="scr" hidden>
   <div id="tags"></div>
   <div class="hud-time" id="hudTime"></div>
-  <div id="spChip" class="pc-only"><i id="spFill"></i><u id="spTick"></u><em id="evoBar"></em><span id="spTxt">必殺　右クリック</span></div>
+  <div id="spChip" class="pc-only"><i id="spFill"></i><u id="spTick"></u><em id="evoBar"></em><span id="spTxt" data-en="Special  Right click">必殺　右クリック</span></div>
   <div id="count" class="count"></div>
   <div id="stageTag" class="stage-tag"><small>STAGE</small><span id="stageName"></span><em id="stageDesc"></em></div>
-  <div id="specBar" hidden><span class="sp-lbl">観戦中</span><button id="specPrev" aria-label="前の相手">&#9664;</button><b id="specName"></b><button id="specNext" aria-label="次の相手">&#9654;</button><button id="specExit">結果へ</button></div>
-  <div id="sudden" class="sudden" hidden>最終局面　外側の床が崩れる</div>
+  <div id="specBar" hidden><span class="sp-lbl" data-en="Spectating">観戦中</span><button id="specPrev" aria-label="前の相手" data-en-aria="Previous opponent">&#9664;</button><b id="specName"></b><button id="specNext" aria-label="次の相手" data-en-aria="Next opponent">&#9654;</button><button id="specExit" data-en="To results">結果へ</button></div>
+  <div id="sudden" class="sudden" hidden data-en="Final phase  The outer floor collapses">最終局面　外側の床が崩れる</div>
 </div>
 
 <div id="prac" hidden>
   <div class="pr-col">
   <div class="pr-top">
-    <button id="prBack" class="pr-btn">タイトルへ</button>
-    <button id="prReset" class="pr-btn">リセット</button>
-    <div class="pr-seg" id="prDummy" role="group" aria-label="的"><button data-d="0" class="on">動かない</button><button data-d="1">回る</button><button data-d="2">体当たり</button></div>
-    <button id="prSp" class="pr-btn pr-sp">必殺</button>
-    <button id="prEvo" class="pr-btn pr-sp pr-evo">極大</button>
+    <button id="prBack" class="pr-btn" data-en="Title">タイトルへ</button>
+    <button id="prReset" class="pr-btn" data-en="Reset">リセット</button>
+    <div class="pr-seg" id="prDummy" role="group" aria-label="的" data-en-aria="Target"><button data-d="0" class="on" data-en="Still">動かない</button><button data-d="1" data-en="Spinning">回る</button><button data-d="2" data-en="Charging">体当たり</button></div>
+    <button id="prSp" class="pr-btn pr-sp" data-en="Special">必殺</button>
+    <button id="prEvo" class="pr-btn pr-sp pr-evo" data-en="Ultimate">極大</button>
   </div>
-  <div id="prStat"><div><span class="lb">当てた</span><small>削り</small><b id="psD">-</b><small>初速</small><b id="psV">-</b><small>飛距離</small><b id="psR">-</b></div><div class="dim"><span class="lb">当てられた</span><small>削り</small><b id="psM">-</b></div><div class="parts"><span class="lb">的のパーツ</span><b id="psP">-</b></div></div>
-  <div id="prList"><button id="prHead" class="pr-head"><span>練習する技</span><b id="prCount">0/0</b><i></i></button><ul id="prItems"></ul><button id="prClear" class="pr-clear">印を消す</button></div>
+  <div id="prStat"><div><span class="lb" data-en="Hit">当てた</span><small data-en="Damage">削り</small><b id="psD">-</b><small data-en="Speed">初速</small><b id="psV">-</b><small data-en="Distance">飛距離</small><b id="psR">-</b></div><div class="dim"><span class="lb" data-en="Hit by">当てられた</span><small data-en="Damage">削り</small><b id="psM">-</b></div><div class="parts"><span class="lb" data-en="Target parts">的のパーツ</span><b id="psP">-</b></div></div>
+  <div id="prList"><button id="prHead" class="pr-head"><span data-en="Moves to practice">練習する技</span><b id="prCount">0/0</b><i></i></button><ul id="prItems"></ul><button id="prClear" class="pr-clear" data-en="Clear checks">印を消す</button></div>
   </div>
 </div>
 
@@ -175,19 +176,19 @@
   <div id="flickZone"></div>
   <div id="stick"><i></i></div>
   <svg id="flickArrow" aria-hidden="true"><line id="faLine" x1="0" y1="0" x2="0" y2="0"/><circle id="faOrigin" r="28"/><circle id="faDot" r="12"/></svg>
-  <button id="tBrace" class="tb" aria-label="踏ん張り">踏ん張り</button>
-  <button id="tSpBtn" class="tb sp" aria-label="必殺"><svg viewBox="0 0 48 48"><path d="M24 4l5 13 14 1-11 9 4 14-12-8-12 8 4-14-11-9 14-1z" fill="#fff"/></svg><b id="tNd"></b><u id="tEvo"></u></button>
+  <button id="tBrace" class="tb" aria-label="踏ん張り" data-en-aria="Brace" data-en="Brace">踏ん張り</button>
+  <button id="tSpBtn" class="tb sp" aria-label="必殺" data-en-aria="Special"><svg viewBox="0 0 48 48"><path d="M24 4l5 13 14 1-11 9 4 14-12-8-12 8 4-14-11-9 14-1z" fill="#fff"/></svg><b id="tNd"></b><u id="tEvo"></u></button>
 </div>
 
 <div id="hint" hidden>
-  <div class="h-l"><div class="h-ring"><i></i></div><b>左で動く</b><small>外をなぞると視点</small></div>
-  <div class="h-r"><div class="h-flick"><i></i></div><b>右を倒して離すと<br>ダッシュ</b><small>空中なら上から急降下</small></div>
-  <div class="h-s"><b>星が光ったら必殺</b></div>
+  <div class="h-l"><div class="h-ring"><i></i></div><b data-en="Move on the left">左で動く</b><small data-en="Drag outside it to look">外をなぞると視点</small></div>
+  <div class="h-r"><div class="h-flick"><i></i></div><b data-en="Drag right and release<br>to dash">右を倒して離すと<br>ダッシュ</b><small data-en="Airborne: dive from above">空中なら上から急降下</small></div>
+  <div class="h-s"><b data-en="Star glowing: special">星が光ったら必殺</b></div>
 </div>
 
 <div id="result" class="scr" hidden>
   <div class="rs-card">
-    <div class="rs-big" id="rsBig">勝ち</div>
+    <div class="rs-big" id="rsBig" data-en="Victory">勝ち</div>
     <div class="rs-ldr" id="rsLdr" hidden></div>
     <div class="rs-why" id="rsWhy"></div>
     <div class="rs-line" id="rsLine"></div>
@@ -200,16 +201,16 @@
     <div class="rs-up rs-ach" id="rsAch" hidden></div>
     <div class="rs-up rs-ms" id="rsMs" hidden></div>
     <div class="rs-btns">
-      <button id="btnAgain" class="btn-main">もう一回</button>
-      <button id="btnParts" class="btn-sub">装備を変える</button>
-      <button id="btnHome" class="btn-sub">ホームへ</button>
+      <button id="btnAgain" class="btn-main" data-en="Again">もう一回</button>
+      <button id="btnParts" class="btn-sub" data-en="Change gear">装備を変える</button>
+      <button id="btnHome" class="btn-sub" data-en="Home">ホームへ</button>
     </div>
   </div>
 </div>
 
 <div id="ldMini"><div class="ld-bar"><i id="ldFill"></i></div><span id="ldText">スタジアム設営中</span></div>
 
-<button id="btnMute" class="mute" aria-label="音">
+<button id="btnMute" class="mute" aria-label="音" data-en-aria="Sound">
   <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path id="muteWave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path id="muteX" d="M16 9l5 6M21 9l-5 6" stroke="#fff" stroke-width="2" stroke-linecap="round" hidden/></svg>
 </button>
 
@@ -218,7 +219,7 @@
 (function(){
   var opt={passive:false};
   ['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},opt)});
-  document.addEventListener('touchmove',function(e){if(e.touches.length<2&&e.target.closest&&e.target.closest('.rec-card,.grow-card,.fc-opts'))return;e.preventDefault()},opt);   // 挑戦・育成の一覧は1本指でスクロールできる（2026-12-09）
+  document.addEventListener('touchmove',function(e){if(e.touches.length<2&&e.target.closest&&e.target.closest('.rec-card,.grow-card,.fc-opts,.detail,.set-card'))return;e.preventDefault()},opt);   // 挑戦・育成の一覧は1本指でスクロールできる（2026-12-09）
   var last=0;document.addEventListener('touchend',function(e){var n=Date.now();if(n-last<300&&!(e.target.closest&&e.target.closest('button,a,#touch')))e.preventDefault();last=n},opt);
   document.addEventListener('dblclick',function(e){e.preventDefault()},opt);
   document.addEventListener('contextmenu',function(e){e.preventDefault()});
@@ -242,10 +243,10 @@
 })();
 window.KB_BUILD = { loader: "Build/docs.loader.js", data: "Build/docs.data.unityweb", framework: "Build/docs.framework.js.unityweb", code: "Build/docs.wasm.unityweb", company: "tom3games", product: "GYRO RAGNAROK", version: "1.0" };
 </script>
-<script src="TemplateData/sfx.js?v=64"></script>
-<script src="TemplateData/ng-words.js?v=64"></script>
-<script src="TemplateData/face-data.js?v=64"></script>
-<script src="TemplateData/face.js?v=64"></script>
-<script src="TemplateData/ui.js?v=64"></script>
+<script src="TemplateData/sfx.js?v=65"></script>
+<script src="TemplateData/ng-words.js?v=65"></script>
+<script src="TemplateData/face-data.js?v=65"></script>
+<script src="TemplateData/face.js?v=65"></script>
+<script src="TemplateData/ui.js?v=65"></script>
 </body>
 </html>

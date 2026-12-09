@@ -3,6 +3,10 @@ window.__jsUp = true
 const UI_V = (() => { try { return new URL(document.currentScript.src).searchParams.get('v') } catch (e) { return '' } })()
 ;(() => {
   const $ = id => document.getElementById(id)
+  // ---------- 言語（2026-12-10）。端末の言語が ja なら日本語・それ以外は英語。?lang=ja|en で上書き・設定ページで切り替え（koma-lang に保存） ----------
+  let lang = (() => { const q = /[?&]lang=(ja|en)\b/.exec(location.search); if (q) return q[1]; let v = null; try { v = localStorage.getItem('koma-lang') } catch (e) {} if (v === 'ja' || v === 'en') return v; return /^ja/i.test(navigator.language || '') ? 'ja' : 'en' })()
+  const tl = (ja, en) => lang === 'en' ? en : ja
+  const SEP = () => tl('、', ', ')
   const SLOTS = [
     { key: 'top', name: '上', parts: [
       { n: 'ブラッドファング', d: '攻め重視', f: '当てた時の削りが大きい。守りは薄い。', x: '' },
@@ -61,7 +65,6 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const PAS_HEX = ['#ff2a22', '#ffdc6e', '#64ff96', '#b45aff', '#ffffff', '#ff821e', '#6496ff', '#64e6ff', '#ffd240', '#ff668c', '#ff9926', '#bfcce6', '#992633', '#80d9ff']
   // 必殺ごとに要るゲージ（0〜100）。強い技ほど多い。Unity の SpNeed と同じ並び
   const SP_NEED = [90, 100, 70, 80, 85, 70, 100, 80, 75, 90, 85]
-  SLOTS.find(x => x.key === 'sp').parts.forEach((p, i) => { p.x = (p.x ? p.x + '　' : '') + `必要ゲージ${SP_NEED[i]}%` })
   // 極大技（ゲージ5本・長押し）。n = 漢字の名前、r = ルビ（読み）。元の効果を全部残して、範囲・時間・威力を上げ、技ごとの追加効果がつく
   const EVO_MIN_SEC = 55   // 画面には出さない。最短秒数の正本は Unity の KomaEvo.cs EvoMinSec
   const EVO = [
@@ -77,9 +80,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     { n: '四重幻影', r: 'ミラージュ・クアッド', f: '光の分身が4体になる。' },
     { n: '終焉狂神', r: 'ラグナ・ベルセルク', f: '長く暴走。通った跡に爪痕が残る。終わると回転が大きく落ちてふらつく（倒した数だけ少し戻る）。' },
   ]
-  const RUBY = { 10: 'ベルセルク・ドライブ' }   // 通常の必殺で漢字名のもののルビ
-  const rubyHtml = (n, r) => `<ruby>${n}<rt>${r}</rt></ruby>`
-  const SPECIALS = SLOTS.find(x => x.key === 'sp').parts.map(p => p.n)
+  const RUBY = {}   // 通常の必殺で漢字名のもののルビ（日本語のときだけ。{ 10: 'ベルセルク・ドライブ' } は applyLang で入れる）。英語は名前だけ
+  const rubyHtml = (n, r) => r ? `<ruby>${n}<rt>${r}</rt></ruby>` : n
+  const SPECIALS = []   // applyLang で埋める
   const isTouch = matchMedia('(pointer: coarse)').matches
   const DEBUG = /debug/.test(location.search)
 
@@ -131,6 +134,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     return s
   }
   const STAT_ROWS = [['攻撃', 'atk', 0.7, 1.55], ['防御', 'def', 0.7, 1.6], ['重さ', 'mass', 0.8, 1.7], ['持久', 'stamina', 0.75, 1.45], ['速さ', 'speed', 0.8, 1.6], ['跳躍', 'jump', 0.8, 1.5]]
+  const STAT_EN = { atk: 'Attack', def: 'Defense', mass: 'Weight', stamina: 'Stamina', speed: 'Speed', jump: 'Jump' }
 
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v } catch (e) { return d } },
@@ -143,7 +147,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const UNLOCKS = { 2: [['dir', 1]], 3: [['sp', 1], ['pas', 1]], 4: [['top', 4], ['leg', 3], ['pas', 2], ['sp', 4], ['pas', 12]], 5: [['sp', 2], ['pas', 3]], 6: [['core', 3], ['core', 4], ['pas', 4], ['sp', 5], ['pas', 11]], 7: [['sp', 3], ['pas', 5], ['sp', 8], ['pas', 10]], 8: [['pas', 6], ['sp', 6], ['sp', 10], ['pas', 9]], 9: [['pas', 7], ['sp', 7], ['pas', 13]], 10: [['pas', 8], ['sp', 9], ['pas', 14]] }
   const needLv = (key, i) => { for (const lv in UNLOCKS) if (UNLOCKS[lv].some(u => u[0] === key && u[1] === i)) return +lv; return 1 }
   const slotOf = key => SLOTS.find(x => x.key === key)
-  const unlockName = ([k, i]) => k === 'dir' ? '左回転のコマ' : k === 'pas' ? `パッシブ「${slotOf(k).parts[i].n}」` : k === 'sp' ? `必殺「${slotOf(k).parts[i].n}」` : `${slotOf(k).name}パーツ「${slotOf(k).parts[i].n}」`
+  const unlockName = ([k, i]) => lang === 'en'
+    ? (k === 'dir' ? 'Left-spin top' : k === 'pas' ? `Passive "${slotOf(k).parts[i].n}"` : k === 'sp' ? `Special "${slotOf(k).parts[i].n}"` : `${slotOf(k).name} part "${slotOf(k).parts[i].n}"`)
+    : (k === 'dir' ? '左回転のコマ' : k === 'pas' ? `パッシブ「${slotOf(k).parts[i].n}」` : k === 'sp' ? `必殺「${slotOf(k).parts[i].n}」` : `${slotOf(k).name}パーツ「${slotOf(k).parts[i].n}」`)
   const levelOf = xp => { let l = 1; for (let i = 1; i < MAXLV; i++) if (xp >= LV_XP[i]) l = i + 1; return l }
   const fracOf = xp => { const l = levelOf(xp); return l >= MAXLV ? 1 : (xp - LV_XP[l - 1]) / (LV_XP[l] - LV_XP[l - 1]) }
   const prof = { xp: 0, win: 0, lose: 0, seen: 1, name: '', lt: 0, ls: 0, rs: {}, ach: {}, stw: [], title: '', achSeen: 0, coin: 0, up: {}, dmg: false, icon: 0, sets: [null, null, null], fo: false, face: Object.assign({}, Face.DEFAULT) }
@@ -152,7 +158,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   // プレイヤー名（全角8文字まで・NGワードは保存しない）
   const cleanName = n => (window.NG ? NG.clean(n) : String(n || '').trim().slice(0, 8))
   if (prof.name && (cleanName(prof.name) !== prof.name || (window.NG && NG.bad(prof.name)))) prof.name = ''
-  const myName = () => prof.name || 'あなた'
+  const myName = () => prof.name || tl('あなた', 'You')
   const saveProf = () => store.set('koma-prof', JSON.stringify(prof))
   const myLv = () => levelOf(prof.xp)
 
@@ -213,6 +219,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     { id: 'ladder', t: 'ラグナロクの覇者', d: '勝ち抜き戦を最後まで勝ち抜く', ok: () => (prof.lt | 0) >= TIERS.length },
   ]
   KB_T.TIERS = TIERS; KB_T.tierMatch = tierMatch   // 検査用
+  const tierName = T => tl(`${T.n}級`, `${T.n} Tier`)
+  const titleOf = tj => { const a = ACH.find(x => x.tj === tj); return a ? a.t : tj }   // 保存は日本語の称号（tj）。表示は今の言語
   // コイン（2026-12-09 本人「CPU と戦ってコインを稼いで」「今はレベルアップでしか強くなる手段がない」「負けた後の修理・しなければ耐久7割から」）
   const UPG = [
     { k: 'atk', n: '刃を研ぐ', d: '当てた時の削りが1段ごとに3%増える' },
@@ -256,9 +264,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       showBanner: (msg, type) => { if (type === 'error') console.error(msg); else console.warn(msg) },
     }, p => { progress = p; $('ldFill').style.width = Math.round(p * 100) + '%'; fightBtn() })
       .then(inst => { unity = inst; window.unityInstance = inst; while (pending.length) unity.SendMessage('KomaBoot', 'Cmd', pending.shift()) })
-      .catch(e => { window.__kbErrs.push(String(e)); console.error(e); $('ldText').textContent = '読み込みに失敗しました。再読み込みしてください' })
+      .catch(e => { window.__kbErrs.push(String(e)); console.error(e); $('ldText').textContent = tl('読み込みに失敗しました。再読み込みしてください', 'Failed to load. Please reload.') })
   }
-  loaderScript.onerror = () => { window.__kbErrs.push('loader failed'); $('ldText').textContent = '読み込みに失敗しました。再読み込みしてください' }
+  loaderScript.onerror = () => { window.__kbErrs.push('loader failed'); $('ldText').textContent = tl('読み込みに失敗しました。再読み込みしてください', 'Failed to load. Please reload.') }
   document.body.appendChild(loaderScript)
 
   function onUnity(s) {
@@ -284,7 +292,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   function fightBtn() {
     const b = $('btnFight')
     b.disabled = !KB.ready
-    b.textContent = KB.ready ? '出撃' : `準備中 ${Math.round(progress * 100)}%`
+    b.textContent = KB.ready ? tl('出撃', 'Fight') : tl(`準備中 ${Math.round(progress * 100)}%`, `Loading ${Math.round(progress * 100)}%`)
     $('btnPractice').disabled = !KB.ready
   }
 
@@ -298,10 +306,10 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         send(camFor())
         fightBtn()
         break
-      case 'stage': { const t = $('stageTag'); $('stageName').textContent = practice ? '練習場' : (m.name || ''); $('stageDesc').textContent = ''; /* 2026-11-30 本人「ステージの説明は出さないで」 */ KB.stage = m.p | 0; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); document.body.classList.add('stage-intro'); setTimeout(() => document.body.classList.remove('stage-intro'), 2600); break }
+      case 'stage': { const t = $('stageTag'); $('stageName').textContent = practice ? tl('練習場', 'Practice Range') : (lang === 'en' && STAGE_EN[m.p | 0]) || m.name || ''; $('stageDesc').textContent = ''; /* 2026-11-30 本人「ステージの説明は出さないで」 */ KB.stage = m.p | 0; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); document.body.classList.add('stage-intro'); setTimeout(() => document.body.classList.remove('stage-intro'), 2600); break }
       case 'count': document.body.classList.remove('stage-intro'); Snd.rate('bgm', 1); countdown(String(m.n), false); Snd.play('tick', { vol: 0.5 }); break
       case 'go':
-        countdown('勝負', true); Snd.play('go', { vol: 0.8 })
+        countdown(tl('勝負', 'FIGHT!'), true); Snd.play('go', { vol: 0.8 })
         ensureBgm()
         break
       case 'hit': {
@@ -325,8 +333,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         // 2026-11-26 本人「芯とか掠りとか出すのやめて」: 当たりの角度は数値だけに効かせ、文字は出さない
         // 2026-11-26 本人「他の人の効果音まで文字で出さなくていい」: 擬音の文字は自分が当てた・当てられた時だけ
         { const me = m.a === 0 || m.b === 0
-          if (air) { if (me) lines(m.x, m.y, 1); if (me) { onoma('ドゴォッ', m.x, m.y); flash() } Snd.duck(0.5, 0.8) }
-          else if (big) { if (me) { lines(m.x, m.y, 0.7); onoma('ガギィン', m.x, m.y) } } }
+          if (air) { if (me) lines(m.x, m.y, 1); if (me) { onoma(tl('ドゴォッ', 'WHAM'), m.x, m.y); flash() } Snd.duck(0.5, 0.8) }
+          else if (big) { if (me) { lines(m.x, m.y, 0.7); onoma(tl('ガギィン', 'CLANG'), m.x, m.y) } } }
         break
       }
       case 'wall': Snd.play('hit', { vol: 0.35 }); break
@@ -366,7 +374,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         // 当たりの瞬間: 閃光・輪・画面の揺れ・低い爆発音（自分の技・近くの技は大きく）
         const me = m.i === 0
         if (me || m.hm === 1) lines(m.x, m.y, 1); ring(m.x, m.y); tint(m.s | 0, me ? 0.9 : 0.4)
-        if (me) { flash(); onoma('ズドォン', m.x, m.y); shakeScreen() }
+        if (me) { flash(); onoma(tl('ズドォン', 'BOOM'), m.x, m.y); shakeScreen() }
         Snd.play('boom', { vol: 1, rate: 0.62 }); Snd.play('clang', { vol: 0.6, rate: 0.55 }); Snd.play('hit', { vol: 0.8, rate: 0.5 })
         break
       }
@@ -411,7 +419,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
           Snd.play('tink', { vol: 0.34 * v, rate: 1.1, dest: 'hi', cut: 0.3, delay: 0.32 })
           ;[[0.62, 1], [0.86, 1.08], [1.04, 1.16], [1.18, 1.25], [1.28, 1.35], [1.36, 1.45], [1.42, 1.55]].forEach(([d, r], n) => Snd.play(n % 2 ? 'tink' : 'clang', { vol: (0.22 - n * 0.02) * v, rate: r + 0.3, delay: d }))
           Snd.play('creak', { vol: 0.22 * v, rate: 1.9, delay: 0.5 }) }
-        if (m.i === 0) onoma(m.why === 'out' ? '場外' : m.why === 'pit' ? '落下' : m.why === 'shaft' ? '軸折れ' : 'ダウン', m.x, Math.max(0.25, m.y))
+        if (m.i === 0) onoma(koWhy(m.why), m.x, Math.max(0.25, m.y))
         else koLog(m)   // 2026-11-28 本人: 他のコマのダウンは画面に大きく出さない。PC だけ左上に小さく流れる1行
         break
       case 'sudden': $('sudden').hidden = false; Snd.play('down', { vol: 0.6, rate: 0.7 }); Snd.rate('bgm', 1.12); break
@@ -436,7 +444,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       case 'strain': { const me = m.i === 0; Snd.play('crumble', { vol: me ? 0.22 : 0.08, rate: 1.9 + Math.random() * 0.3 }); Snd.play('tink', { vol: me ? 0.12 : 0.04, rate: 1.6, dest: 'hi', cut: 0.3 }); const el = tagEls[m.i]; if (el) { const pb = el.querySelector('.pb'); if (pb && pb.children[2]) { const q = pb.children[2]; q.classList.remove('hit'); void q.offsetWidth; q.classList.add('hit') } } break }
       case 'pbreak': { const me = m.i === 0, part = m.p | 0
         Snd.play('clang', { vol: me ? 1 : 0.55, rate: part === 0 ? 1.8 : part === 1 ? 0.9 : 1.3 }); Snd.play('tink', { vol: me ? 0.8 : 0.4, rate: 1.4, dest: 'hi', cut: 0.3, delay: 0.03 }); if (part === 2) Snd.play('crack', { vol: me ? 0.9 : 0.5, rate: 1.1, delay: 0.05 }); Snd.play('hit', { vol: me ? 0.5 : 0.25, rate: 1.3 })
-        if (me) { onoma(['刃が欠けた', '円盤にひび', '軸が折れた'][part], m.x, Math.max(0.3, m.y)); shakeScreen() }
+        if (me) { onoma(tl(['刃が欠けた', '円盤にひび', '軸が折れた'], ['Blade chipped', 'Disc cracked', 'Shaft snapped'])[part], m.x, Math.max(0.3, m.y)); shakeScreen() }
         const el = tagEls[m.i]; if (el) { const pb = el.querySelector('.pb'); if (pb) { const q = pb.children[part]; if (q) { q.classList.remove('hit', 'brk'); void q.offsetWidth; q.classList.add('brk') } } }
         break }
       case 'evo': { const me = m.i === 0, kind = m.p | 0
@@ -478,12 +486,12 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     const l = myLv()
     $('plLv').textContent = l
     document.querySelector('.pl-name').textContent = myName()
-    $('plTitle').textContent = prof.title || ''
+    $('plTitle').textContent = titleOf(prof.title || '')
     $('plCoin').textContent = prof.coin | 0
     $('plAva').innerHTML = avaHTML()
     $('dotRec').hidden = Object.keys(prof.ach || {}).length <= (prof.achSeen | 0)
     $('plXp').style.width = Math.round(fracOf(prof.xp) * 100) + '%'
-    $('plXpTxt').textContent = l >= MAXLV ? '最高レベル' : `次のレベルまで ${LV_XP[l] - prof.xp}`
+    $('plXpTxt').textContent = l >= MAXLV ? tl('最高レベル', 'Max level') : tl(`次のレベルまで ${LV_XP[l] - prof.xp}`, `${LV_XP[l] - prof.xp} to next level`)
     $('dotGear').hidden = prof.seen >= l
   }
   const partArt = (key, i) => ART[key] ? `<svg viewBox="0 0 80 40">${ART[key][i]}</svg>` : '<svg viewBox="0 0 80 40"><path d="M40 6l7 14 15 1-11 10 3 15-14-8-14 8 3-15L18 21l15-1z" fill="#d9a441"/></svg>'
@@ -495,44 +503,44 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     if (mode !== 'ladder') return
     const t = ladTier(), T = TIERS[t], step = ladStep(t), mt = tierMatch(t, step), top = Math.min(prof.lt | 0, TIERS.length - 1)
     const pips = [0, 1, 2].map(i => `<i class="${i < step ? 'done' : i === step ? 'cur' : ''}${i === 2 ? ' boss' : ''}"></i>`).join('')
-    const who = mt.boss ? `<b class="bn">${mt.boss.n}</b>${mt.c > 1 ? `<span>＋${mt.c - 1}体</span>` : ''}` : `<span>相手 ${mt.c}体</span>`
-    $('ldrBox').innerHTML = `<button class="arw ldr-a" data-d="-1" aria-label="前の階級" ${t <= 0 ? 'disabled' : ''}>${ARW(-1)}</button>
-      <div class="ldr-mid"><div class="ldr-t"><small>階級 ${t + 1}/${TIERS.length}</small>${T.n}級${(prof.lt | 0) > t ? '<em>突破済み</em>' : ''}</div>
-      <div class="ldr-p">${pips}</div><div class="ldr-n">${step === 2 ? 'ボス' : `${step + 1}/3戦目`}　${who}</div></div>
-      <button class="arw ldr-a" data-d="1" aria-label="次の階級" ${t >= top ? 'disabled' : ''}>${ARW(1)}</button>`
+    const who = mt.boss ? `<b class="bn">${mt.boss.n}</b>${mt.c > 1 ? `<span>${tl(`＋${mt.c - 1}体`, `+${mt.c - 1}`)}</span>` : ''}` : `<span>${tl(`相手 ${mt.c}体`, mt.c === 1 ? '1 opponent' : `${mt.c} opponents`)}</span>`
+    $('ldrBox').innerHTML = `<button class="arw ldr-a" data-d="-1" aria-label="${tl('前の階級', 'Previous tier')}" ${t <= 0 ? 'disabled' : ''}>${ARW(-1)}</button>
+      <div class="ldr-mid"><div class="ldr-t"><small>${tl('階級', 'Tier')} ${t + 1}/${TIERS.length}</small>${tierName(T)}${(prof.lt | 0) > t ? `<em>${tl('突破済み', 'Cleared')}</em>` : ''}</div>
+      <div class="ldr-p">${pips}</div><div class="ldr-n">${step === 2 ? tl('ボス', 'Boss') : tl(`${step + 1}/3戦目`, `Match ${step + 1}/3`)}　${who}</div></div>
+      <button class="arw ldr-a" data-d="1" aria-label="${tl('次の階級', 'Next tier')}" ${t >= top ? 'disabled' : ''}>${ARW(1)}</button>`
     $('ldrBox').querySelectorAll('.ldr-a').forEach(b => b.onclick = () => { const n = Math.max(0, Math.min(top, t + +b.dataset.d)); ladSel = n === Math.min(prof.lt | 0, TIERS.length - 1) ? -1 : n; Snd.play('ui', { vol: 0.4 }); renderLadder() })
   }
   function renderRec() {
     const lt = prof.lt | 0
-    $('tierList').innerHTML = TIERS.map((T, i) => `<li class="${i < lt ? 'done' : i === lt ? 'cur' : 'lock'}"><b>${T.n}級</b><span>ボス ${i <= lt ? T.boss.n : '？？？'}</span><em>${i < lt ? '突破' : i === lt ? `${(prof.ls | 0) + 1}/3` : LOCK_SVG}</em></li>`).join('')
+    $('tierList').innerHTML = TIERS.map((T, i) => `<li class="${i < lt ? 'done' : i === lt ? 'cur' : 'lock'}"><b>${lang === 'en' ? T.n : tierName(T)}</b><span>${tl('ボス', 'Boss')} ${i <= lt ? T.boss.n : '？？？'}</span><em>${i < lt ? tl('突破', 'Cleared') : i === lt ? `${(prof.ls | 0) + 1}/3` : LOCK_SVG}</em></li>`).join('')
     const got = prof.ach || {}
     $('achCount').textContent = `　${Object.keys(got).length}/${ACH.length}`
-    $('achList').innerHTML = ACH.map(a => `<li class="${got[a.id] ? 'done' : ''}${prof.title === a.t ? ' worn' : ''}" data-id="${a.id}"><b>${got[a.id] ? a.t : '？？？'}</b><span>${a.d}</span><em>${got[a.id] ? (prof.title === a.t ? '名札に表示中' : '名札に付ける') : ''}</em></li>`).join('')
-    $('achList').querySelectorAll('li.done').forEach(li => li.onclick = () => { const a = ACH.find(x => x.id === li.dataset.id); prof.title = prof.title === a.t ? '' : a.t; saveProf(); Snd.play('ui', { vol: 0.4 }); renderRec(); renderHeader() })
+    $('achList').innerHTML = ACH.map(a => `<li class="${got[a.id] ? 'done' : ''}${prof.title === a.tj ? ' worn' : ''}" data-id="${a.id}"><b>${got[a.id] ? a.t : '？？？'}</b><span>${a.d}</span><em>${got[a.id] ? (prof.title === a.tj ? tl('名札に表示中', 'On nameplate') : tl('名札に付ける', 'Wear on nameplate')) : ''}</em></li>`).join('')
+    $('achList').querySelectorAll('li.done').forEach(li => li.onclick = () => { const a = ACH.find(x => x.id === li.dataset.id); prof.title = prof.title === a.tj ? '' : a.tj; saveProf(); Snd.play('ui', { vol: 0.4 }); renderRec(); renderHeader() })
   }
   function renderHome() {
     renderLadder()
     $('homeFix').hidden = !prof.dmg
-    $('homeFix').innerHTML = `<span>パーツが傷んでいる　耐久7割で始まる</span><button class="btn-sub" ${(prof.coin | 0) < REPAIR ? 'disabled' : ''}>修理 ${REPAIR}</button>`
+    $('homeFix').innerHTML = `<span>${tl('パーツが傷んでいる　耐久7割で始まる', 'Parts are damaged. You start at 70% durability')}</span><button class="btn-sub" ${(prof.coin | 0) < REPAIR ? 'disabled' : ''}>${tl('修理', 'Repair')} ${COIN_SVG}${REPAIR}</button>`
     $('homeFix').querySelector('button').onclick = () => repair()
-    $('homeLoad').innerHTML = '<h3>いまの編成</h3><div class="sets" id="homeSets"></div>' + SLOTS.map(sl => `<button class="ld-row" data-go="gear">${'<span class="ln">' + sl.name + '</span>'}${partArt(sl.key, pick[sl.key])}<span class="lv">${sl.parts[pick[sl.key]].n}</span></button>`).join('')
+    $('homeLoad').innerHTML = `<h3>${tl('いまの編成', 'Current Setup')}</h3><div class="sets" id="homeSets"></div>` + SLOTS.map(sl => `<button class="ld-row" data-go="gear">${'<span class="ln">' + sl.name + '</span>'}${partArt(sl.key, pick[sl.key])}<span class="lv">${sl.parts[pick[sl.key]].n}</span></button>`).join('')
     $('homeLoad').querySelectorAll('.ld-row').forEach(b => b.onclick = () => { Snd.play('ui', { vol: 0.4 }); go('gear') })
     renderSets()
     const l = myLv()
-    if (l >= MAXLV) $('homeNext').innerHTML = '<h3>育成</h3>すべて解放済み。'
-    else $('homeNext').innerHTML = `<h3>次の解放</h3><b>Lv${l + 1}</b>　${UNLOCKS[l + 1].map(unlockName).join('、')}<br>あと ${LV_XP[l] - prof.xp} EXP（勝つと多くもらえる）`
+    if (l >= MAXLV) $('homeNext').innerHTML = `<h3>${tl('育成', 'Upgrade')}</h3>${tl('すべて解放済み。', 'Everything is unlocked.')}`
+    else $('homeNext').innerHTML = `<h3>${tl('次の解放', 'Next Unlock')}</h3><b>Lv${l + 1}</b>　${UNLOCKS[l + 1].map(unlockName).join(SEP())}<br>${tl(`あと ${LV_XP[l] - prof.xp} EXP（勝つと多くもらえる）`, `${LV_XP[l] - prof.xp} EXP to go (more for a win)`)}`
   }
-  const shortName = ([k, i]) => k === 'dir' ? '左回転' : k === 'pas' ? `パッシブ ${slotOf(k).parts[i].n}` : k === 'sp' ? `必殺 ${slotOf(k).parts[i].n}` : slotOf(k).parts[i].n
+  const shortName = ([k, i]) => k === 'dir' ? tl('左回転', 'Left Spin') : k === 'pas' ? tl(`パッシブ ${slotOf(k).parts[i].n}`, `Passive: ${slotOf(k).parts[i].n}`) : k === 'sp' ? tl(`必殺 ${slotOf(k).parts[i].n}`, `Special: ${slotOf(k).parts[i].n}`) : slotOf(k).parts[i].n
   function repair() {
     if (!prof.dmg || (prof.coin | 0) < REPAIR) return false
     prof.coin -= REPAIR; prof.dmg = false; saveProf(); Snd.play('spring', { vol: 0.6, rate: 1.1 }); renderEverything(); return true
   }
   function renderShop() {
     const c = prof.coin | 0
-    let h = `<div class="sh-top"><span class="sh-coin">${COIN_SVG}<b>${c}</b><small>コイン</small></span><span class="sh-note">CPU 戦で集まる。勝つと多い</span></div>`
-    if (prof.dmg) h += `<div class="sh-fix"><span>パーツが傷んでいる。修理しないと耐久7割で始まる</span><button class="btn-sub" data-fix ${c < REPAIR ? 'disabled' : ''}>修理 ${REPAIR}</button></div>`
+    let h = `<div class="sh-top"><span class="sh-coin">${COIN_SVG}<b>${c}</b><small>${tl('コイン', 'Coins')}</small></span><span class="sh-note">${tl('CPU 戦で集まる。勝つと多い', 'Earned in CPU battles. More for a win')}</span></div>`
+    if (prof.dmg) h += `<div class="sh-fix"><span>${tl('パーツが傷んでいる。修理しないと耐久7割で始まる', 'Parts are damaged. Without repair you start at 70% durability')}</span><button class="btn-sub" data-fix ${c < REPAIR ? 'disabled' : ''}>${tl('修理', 'Repair')} ${COIN_SVG}${REPAIR}</button></div>`
     h += UPG.map(u => { const lv = upgLv(u.k), max = lv >= UPG_MAX, cost = upgCost(lv)
-      return `<div class="sh-row"><div class="sh-n"><b>${u.n}</b><small>${u.d}</small></div><div class="sh-lv">${Array.from({ length: UPG_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div><button class="btn-sub" data-up="${u.k}" ${max || c < cost ? 'disabled' : ''}>${max ? '最大' : cost}</button></div>` }).join('')
+      return `<div class="sh-row"><div class="sh-n"><b>${u.n}</b><small>${u.d}</small></div><div class="sh-lv">${Array.from({ length: UPG_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div><button class="btn-sub" data-up="${u.k}" ${max || c < cost ? 'disabled' : ''}>${max ? tl('最大', 'Max') : COIN_SVG + cost}</button></div>` }).join('')
     $('shop').innerHTML = h
     const f = $('shop').querySelector('[data-fix]'); if (f) f.onclick = () => repair()
     $('shop').querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
@@ -545,42 +553,50 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     const rows = []
     MS_KEYS.forEach(k => slotOf(k).parts.forEach((pa, i) => { const mi = msInfo(k, i); if (mi.l) rows.push({ k, i, pa, mi }) }))
     rows.sort((a, b) => b.mi.p - a.mi.p)
-    $('mastery').innerHTML = `<div class="ms-title">熟練度<small>使ったパーツが育つ</small></div>` + (rows.length ? rows.map(r => `<div class="ms-row"><span class="ms-n"><small>${slotOf(r.k).name}</small>${r.pa.n}${r.mi.mei ? `<em>「${r.mi.mei}」</em>` : ''}</span><i class="ms-bar"><u style="width:${msBar(r.mi)}%"></u></i><b class="ms-l l${r.mi.l}">${MS_ROMAN[r.mi.l]}</b></div>`).join('') : '<div class="ms-empty">試合に出ると、付けていたパーツが育つ</div>')
+    $('mastery').innerHTML = `<div class="ms-title">${tl('熟練度', 'Mastery')}<small>${tl('使ったパーツが育つ', 'Parts you use will grow')}</small></div>` + (rows.length ? rows.map(r => `<div class="ms-row"><span class="ms-n"><small>${slotOf(r.k).name}</small>${r.pa.n}${r.mi.mei ? `<em>「${r.mi.mei}」</em>` : ''}</span><i class="ms-bar"><u style="width:${msBar(r.mi)}%"></u></i><b class="ms-l l${r.mi.l}">${MS_ROMAN[r.mi.l]}</b></div>`).join('') : `<div class="ms-empty">${tl('試合に出ると、付けていたパーツが育つ', 'Play a match and the parts you used will grow')}</div>`)
   }
   function renderGrow() {
     renderShop(); renderMastery()
     const l = myLv()
     $('grLv').textContent = l
     $('grXp').style.width = Math.round(fracOf(prof.xp) * 100) + '%'
-    $('grXpTxt').textContent = l >= MAXLV ? `累計 ${prof.xp} EXP　最高レベル` : `${prof.xp - LV_XP[l - 1]} / ${LV_XP[l] - LV_XP[l - 1]} EXP`
-    $('grRec').textContent = `${prof.win}勝 ${prof.lose}敗`
-    let h = `<li class="${l === 1 ? 'cur' : 'done'}"><b>Lv1</b><span>右回転のコマ・基本のパーツ</span><em>${l === 1 ? 'いま' : '解放済み'}</em></li>`
+    $('grXpTxt').textContent = l >= MAXLV ? tl(`累計 ${prof.xp} EXP　最高レベル`, `Total ${prof.xp} EXP　Max level`) : `${prof.xp - LV_XP[l - 1]} / ${LV_XP[l] - LV_XP[l - 1]} EXP`
+    $('grRec').textContent = tl(`${prof.win}勝 ${prof.lose}敗`, `${prof.win}W ${prof.lose}L`)
+    let h = `<li class="${l === 1 ? 'cur' : 'done'}"><b>Lv1</b><span>${tl('右回転のコマ・基本のパーツ', 'Right-spin top and basic parts')}</span><em>${l === 1 ? tl('いま', 'Now') : tl('解放済み', 'Unlocked')}</em></li>`
     for (let lv = 2; lv <= MAXLV; lv++) {
       const st = lv < l ? 'done' : lv === l ? 'cur' : 'lock'
-      h += `<li class="${st}"><b>Lv${lv}</b><span>${UNLOCKS[lv].map(shortName).join('、')}</span><em>${lv <= l ? (lv === l ? 'いま' : '解放済み') : LOCK_SVG}</em></li>`
+      h += `<li class="${st}"><b>Lv${lv}</b><span>${UNLOCKS[lv].map(shortName).join(SEP())}</span><em>${lv <= l ? (lv === l ? tl('いま', 'Now') : tl('解放済み', 'Unlocked')) : LOCK_SVG}</em></li>`
     }
     $('ladder').innerHTML = h
   }
   function renderSet() {
-    $('icEdit').innerHTML = `<i class="ic-th">${avaHTML()}</i>つくる`
+    $('icEdit').innerHTML = `<i class="ic-th">${avaHTML()}</i>${tl('つくる', 'Edit')}`
     if (document.activeElement !== $('nameIn')) $('nameIn').value = prof.name
-    $('btnBgm').textContent = bgmOn ? 'オン' : 'オフ'; $('btnSe').textContent = sfxOn ? 'オン' : 'オフ'
+    $('btnBgm').textContent = bgmOn ? tl('オン', 'On') : tl('オフ', 'Off'); $('btnSe').textContent = sfxOn ? tl('オン', 'On') : tl('オフ', 'Off')
+    document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('on', b.dataset.l === lang))
+    const rule = tl('跳んで相手の頭上から落とすと大ダメージ。回転が尽きるか場外で負け。', 'Jump and drop onto an opponent from above for big damage. You lose when your spin runs out or you leave the arena.')
     $('how').innerHTML = isTouch
-      ? '<span><b>左</b>スティックで動く（外をなぞると視点）</span><span><b>右</b>倒して離すとダッシュ（空中なら急降下）</span><span><b>星</b>光ったら必殺（長押しで極大）</span><span><b>踏ん張り</b>押している間（左のスティックは離す）</span><p>跳んで相手の頭上から落とすと大ダメージ。回転が尽きるか場外で負け。</p>'
-      : '<span><b>WASD</b>移動</span><span><b>Shift</b>速く</span><span><b>Shift2回</b>超加速</span><span><b>Space</b>ジャンプ</span><span><b>F</b>踏ん張り（回転が減る）</span><span><b>C</b>相手に照準</span><span><b>マウス</b>視点</span><span><b>左クリック</b>ダッシュ</span><span><b>右クリック</b>必殺（長押しで極大）</span><p>跳んで相手の頭上から落とすと大ダメージ。回転が尽きるか場外で負け。</p>'
+      ? (lang === 'en'
+        ? `<span><b>Left</b>Stick to move (drag outside it to look)</span><span><b>Right</b>Drag and release to dash (dive if airborne)</span><span><b>Star</b>Special when it glows (hold for ultimate)</span><span><b>Brace</b>While held (let go of the left stick)</span><p>${rule}</p>`
+        : `<span><b>左</b>スティックで動く（外をなぞると視点）</span><span><b>右</b>倒して離すとダッシュ（空中なら急降下）</span><span><b>星</b>光ったら必殺（長押しで極大）</span><span><b>踏ん張り</b>押している間（左のスティックは離す）</span><p>${rule}</p>`)
+      : (lang === 'en'
+        ? `<span><b>WASD</b>Move</span><span><b>Shift</b>Run</span><span><b>Shift x2</b>Super boost</span><span><b>Space</b>Jump</span><span><b>F</b>Brace (spin drains)</span><span><b>C</b>Aim at opponent</span><span><b>Mouse</b>Look</span><span><b>Left click</b>Dash</span><span><b>Right click</b>Special (hold for ultimate)</span><p>${rule}</p>`
+        : `<span><b>WASD</b>移動</span><span><b>Shift</b>速く</span><span><b>Shift2回</b>超加速</span><span><b>Space</b>ジャンプ</span><span><b>F</b>踏ん張り（回転が減る）</span><span><b>C</b>相手に照準</span><span><b>マウス</b>視点</span><span><b>左クリック</b>ダッシュ</span><span><b>右クリック</b>必殺（長押しで極大）</span><p>${rule}</p>`)
   }
 
   // ---------- 顔づくり ----------
-  const FTABS = [['pre', 'おまかせ'], ['s', '輪郭'], ['e', '目'], ['b', '眉'], ['m', '口'], ['d', 'ひげ'], ['h', '髪'], ['a', '飾り'], ['sk', '肌'], ['hc', '髪色']]
+  const FTABS_JA = [['pre', 'おまかせ'], ['s', '輪郭'], ['e', '目'], ['b', '眉'], ['m', '口'], ['d', 'ひげ'], ['h', '髪'], ['a', '飾り'], ['sk', '肌'], ['hc', '髪色']]
+  const FTABS_EN = ['Presets', 'Face', 'Eyes', 'Brows', 'Mouth', 'Beard', 'Hair', 'Extras', 'Skin', 'Hair color']
+  const ftabs = () => FTABS_JA.map(([k, n], i) => [k, lang === 'en' ? FTABS_EN[i] : n])
   let fTab = 's'
   function renderFace() {
     if (curPg !== 'face') return
     const nf = Face.norm(prof.face), box = $('fcOpts'), keep = box.scrollTop
     $('fcPrev').innerHTML = avaHTML()
-    $('fcTabs').innerHTML = FTABS.map(([k, n]) => `<button role="tab" aria-selected="${k === fTab}" class="${k === fTab ? 'on' : ''}" data-k="${k}">${n}</button>`).join('')
+    $('fcTabs').innerHTML = ftabs().map(([k, n]) => `<button role="tab" aria-selected="${k === fTab}" class="${k === fTab ? 'on' : ''}" data-k="${k}">${n}</button>`).join('')
     $('fcTabs').querySelectorAll('button').forEach(b => b.onclick = () => { fTab = b.dataset.k; Snd.play('ui', { vol: 0.3 }); box.scrollTop = 0; renderFace() })
-    if (fTab === 'pre') box.innerHTML = Array.from({ length: ICONS }, (_, i) => `<button class="${!prof.fo && (prof.icon | 0) === i ? 'on' : ''}" data-i="${i}" aria-label="おまかせ${i + 1}"><img src="${iconSrc(i)}" alt=""></button>`).join('')
-    else box.innerHTML = Array.from({ length: Face.COUNTS[fTab] }, (_, i) => `<button class="${prof.fo && nf[fTab] === i ? 'on' : ''}" data-i="${i}" aria-label="${FTABS.find(t => t[0] === fTab)[1]}${i + 1}">${Face.html(Object.assign({}, nf, { [fTab]: i }), 'face')}</button>`).join('')
+    if (fTab === 'pre') box.innerHTML = Array.from({ length: ICONS }, (_, i) => `<button class="${!prof.fo && (prof.icon | 0) === i ? 'on' : ''}" data-i="${i}" aria-label="${tl('おまかせ', 'Preset ')}${i + 1}"><img src="${iconSrc(i)}" alt=""></button>`).join('')
+    else box.innerHTML = Array.from({ length: Face.COUNTS[fTab] }, (_, i) => `<button class="${prof.fo && nf[fTab] === i ? 'on' : ''}" data-i="${i}" aria-label="${ftabs().find(t => t[0] === fTab)[1]} ${i + 1}">${Face.html(Object.assign({}, nf, { [fTab]: i }), 'face')}</button>`).join('')
     box.querySelectorAll('button').forEach(b => b.onclick = () => {
       const i = +b.dataset.i
       if (fTab === 'pre') { prof.icon = i; prof.fo = false } else { prof.face = Object.assign(Face.norm(prof.face), { [fTab]: i }); prof.fo = true }
@@ -599,6 +615,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const escH = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
   let setSel = 0, setNaming = false, setOwT = 0
   const setEntry = s => s && s.p && typeof s.p === 'object' ? s : null
+  const setLabel = n => lang === 'en' ? String(n).replace(/^編成(\d)$/, 'Set $1') : n
   const setOk = s => !!s && SETKEYS.every(k => Number.isInteger(s.p[k]) && s.p[k] >= 0 && s.p[k] < slotOf(k).parts.length && needLv(k, s.p[k]) <= myLv())
   const setSame = s => !!s && SETKEYS.every(k => s.p[k] === pick[k])
   function setLoad(i) {
@@ -608,7 +625,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   }
   function setSave(i) {
     const old = setEntry(prof.sets[i]), p = {}; SETKEYS.forEach(k => { p[k] = pick[k] })
-    prof.sets[i] = { n: old ? old.n : `編成${i + 1}`, p }; saveProf(); Snd.play('ui', { vol: 0.5 })
+    prof.sets[i] = { n: old ? old.n : `編成${i + 1}`, p }; saveProf(); Snd.play('ui', { vol: 0.5 })   // 既定の名前は日本語で保存し、表示だけ setLabel で言語に合わせる
   }
   function renderSets() {
     if (!Array.isArray(prof.sets) || prof.sets.length !== 3) prof.sets = [null, null, null]
@@ -616,11 +633,11 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       const box = $(id); if (!box) continue
       const chips = prof.sets.map((raw, i) => {
         const s = setEntry(raw), ok = setOk(s)
-        return `<button class="set-chip${!s ? ' empty' : ''}${s && !ok ? ' lock' : ''}${setSame(s) ? ' cur' : ''}${act && i === setSel ? ' sel' : ''}" data-i="${i}" aria-label="編成${i + 1}">${s ? `<b>${escH(s.n)}</b>${ok ? '' : LOCK_SVG}` : `<b>${i + 1}</b><small>空</small>`}</button>`
+        return `<button class="set-chip${!s ? ' empty' : ''}${s && !ok ? ' lock' : ''}${setSame(s) ? ' cur' : ''}${act && i === setSel ? ' sel' : ''}" data-i="${i}" aria-label="${tl('編成', 'Set ')}${i + 1}">${s ? `<b>${escH(setLabel(s.n))}</b>${ok ? '' : LOCK_SVG}` : `<b>${i + 1}</b><small>${tl('空', 'Empty')}</small>`}</button>`
       }).join('')
       const cur = setEntry(prof.sets[setSel])
-      const acts = !act ? '' : setNaming ? `<input id="setName" type="text" maxlength="6" autocomplete="off" spellcheck="false" aria-label="編成の名前" value="${escH(cur ? cur.n : '')}"><button class="btn-sub" data-a="ok">決定</button>`
-        : `<button class="btn-sub" data-a="save">${setOwT ? 'もう一度で上書き' : '保存'}</button><button class="btn-sub" data-a="name" ${cur ? '' : 'disabled'}>名前</button>`
+      const acts = !act ? '' : setNaming ? `<input id="setName" type="text" maxlength="6" autocomplete="off" spellcheck="false" aria-label="${tl('編成の名前', 'Set name')}" value="${escH(cur ? setLabel(cur.n) : '')}"><button class="btn-sub" data-a="ok">${tl('決定', 'OK')}</button>`
+        : `<button class="btn-sub" data-a="save">${setOwT ? tl('もう一度で上書き', 'Again to overwrite') : tl('保存', 'Save')}</button><button class="btn-sub" data-a="name" ${cur ? '' : 'disabled'}>${tl('名前', 'Rename')}</button>`
       if (act && setNaming && document.activeElement === $('setName')) continue
       box.innerHTML = `<div class="set-chips">${chips}</div>${act ? `<div class="set-acts">${acts}</div>` : ''}`
       box.querySelectorAll('.set-chip').forEach(b => b.onclick = () => {
@@ -651,7 +668,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     const locked = sl.parts.length - us.length
     const art = partArt(sl.key, i).replace('<svg viewBox="0 0 80 40"><path d="M40 6l7', '<svg viewBox="0 0 80 40"><path d="M40 6l7')
     const mi = msInfo(sl.key, i)
-    return `${art}${mi.l ? `<i class="slot-ms l${mi.l}">${MS_ROMAN[mi.l]}</i>` : ''}<div class="slot-txt"><b>${p.n}</b><small>${mi.mei ? `「${mi.mei}」` : p.d}</small></div><i class="slot-no">${us.indexOf(i) + 1}/${us.length}</i>${locked ? `<i class="slot-lk">${LOCK_SVG}${locked}</i>` : ''}`
+    return `${art}${mi.l ? `<i class="slot-ms l${mi.l}">${MS_ROMAN[mi.l]}</i>` : ''}<div class="slot-txt"><b>${p.n}</b><small>${mi.mei ? tl(`「${mi.mei}」`, `"${mi.mei}"`) : p.d}</small></div><i class="slot-no">${us.indexOf(i) + 1}/${us.length}</i>${locked ? `<i class="slot-lk">${LOCK_SVG}${locked}</i>` : ''}`
   }
   let lastSlot = 'top'
   function fitSlotNames() {
@@ -661,15 +678,23 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       while (b.scrollWidth > b.clientWidth + 1 && fs > 8) { fs -= 0.5; b.style.fontSize = fs + 'px'; if (fs < 12) b.style.letterSpacing = '-.04em' }
     })
   }
+  // 説明が長くて下の段に被る時（縦長の狭い画面）は、被らない高さに縮めて中をスクロールにする
+  function fitDetail() {
+    const d = $('detail'); if (!d || !d.offsetParent) return
+    d.style.maxHeight = ''; d.style.overflowY = ''
+    const last = [...document.querySelectorAll('#slots .slot')].pop(); if (!last) return
+    const a = d.getBoundingClientRect(), z = last.getBoundingClientRect()
+    if (a.left < z.right && a.right > z.left && a.top < z.bottom + 6) { d.style.maxHeight = Math.max(60, a.height - (z.bottom + 6 - a.top)) + 'px'; d.style.overflowY = 'auto' }
+  }
   function msBar(mi) { return mi.l >= 5 ? 100 : mi.l === 0 ? 0 : Math.round((mi.p - mi.prev) / (mi.next - mi.prev) * 100) }
   let meiEdit = ''
   function msDetail(key, i) {
     if (!MS_KEYS.includes(key)) return ''
     const mi = msInfo(key, i)
-    let h = `<div class="ms-det"><span class="ms-h">熟練度</span>${mi.l ? `<b class="ms-l l${mi.l}">${MS_ROMAN[mi.l]}</b>` : '<span class="ms-none">まだ使っていない</span>'}<i class="ms-bar"><u style="width:${msBar(mi)}%"></u></i>${mi.l && mi.l < 5 ? `<small>あと ${mi.next - mi.p}</small>` : mi.l >= 5 ? '<small>最大</small>' : ''}</div>`
+    let h = `<div class="ms-det"><span class="ms-h">${tl('熟練度', 'Mastery')}</span>${mi.l ? `<b class="ms-l l${mi.l}">${MS_ROMAN[mi.l]}</b>` : `<span class="ms-none">${tl('まだ使っていない', 'Not used yet')}</span>`}<i class="ms-bar"><u style="width:${msBar(mi)}%"></u></i>${mi.l && mi.l < 5 ? `<small>${tl(`あと ${mi.next - mi.p}`, `${mi.next - mi.p} to go`)}</small>` : mi.l >= 5 ? `<small>${tl('最大', 'Max')}</small>` : ''}</div>`
     if (mi.l >= 5) {
-      if (meiEdit === key + ':' + i) h += `<div class="ms-mei-row"><input id="meiIn" maxlength="6" placeholder="銘（6字まで）" value="${mi.mei}"><button class="btn-sub" id="meiOk">刻む</button><span id="meiMsg"></span></div>`
-      else h += `<div class="ms-mei-row">${mi.mei ? `<span class="ms-mei-v">銘「${mi.mei}」</span>` : ''}<button class="btn-sub" id="meiGo">${mi.mei ? '銘を変える' : '銘を刻む'}</button></div>`
+      if (meiEdit === key + ':' + i) h += `<div class="ms-mei-row"><input id="meiIn" maxlength="6" placeholder="${tl('銘（6字まで）', 'Name (6 max)')}" value="${mi.mei}"><button class="btn-sub" id="meiOk">${tl('刻む', 'Engrave')}</button><span id="meiMsg"></span></div>`
+      else h += `<div class="ms-mei-row">${mi.mei ? `<span class="ms-mei-v">${tl(`銘「${mi.mei}」`, `Engraved "${mi.mei}"`)}</span>` : ''}<button class="btn-sub" id="meiGo">${mi.mei ? tl('銘を変える', 'Change engraving') : tl('銘を刻む', 'Engrave a name')}</button></div>`
     }
     return h
   }
@@ -678,7 +703,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     const ok = $('meiOk'); if (!ok) return
     const save = () => {
       const v = $('meiIn').value.replace(/[\u0000-\u001f<>&"']/g, '').trim().slice(0, 6), key = lastSlot, e = msEntry(key, pick[key])
-      if (v && window.NG && NG.bad(v)) { $('meiMsg').textContent = '使えない言葉'; return }
+      if (v && window.NG && NG.bad(v)) { $('meiMsg').textContent = tl('使えない言葉', 'Not allowed'); return }
       if (!e || msInfo(key, pick[key]).l < 5) return
       if (v) e.n = v; else delete e.n
       saveProf(); Snd.play('spring', { vol: 0.5, rate: 1.2 }); meiEdit = ''; buildSlots(); renderHeader()
@@ -686,10 +711,10 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     ok.onclick = save; $('meiIn').onkeydown = e => { if (e.key === 'Enter') save() }
   }
   function renderDetail() {
-    requestAnimationFrame(fitSlotNames)
+    requestAnimationFrame(() => { fitSlotNames(); fitDetail() })
     const sl = slotOf(lastSlot), p = sl.parts[pick[lastSlot]]
     const ev = sl.key === 'sp' ? EVO[pick.sp] : null
-    $('detail').innerHTML = `<b>${sl.name}　${sl.key === 'sp' && RUBY[pick.sp] ? rubyHtml(p.n, RUBY[pick.sp]) : p.n}</b>${p.f}${p.x ? `<em>${p.x}</em>` : ''}${ev ? `<em class="evo">極大技（長押し・ゲージ満タンで撃てる）<br>${rubyHtml(ev.n, ev.r)}<br>${ev.f}</em>` : ''}${msDetail(lastSlot, pick[lastSlot])}`
+    $('detail').innerHTML = `<b>${sl.name}${tl('　', '  ')}${sl.key === 'sp' && RUBY[pick.sp] ? rubyHtml(p.n, RUBY[pick.sp]) : p.n}</b>${p.f}${p.x ? `<em>${p.x}</em>` : ''}${ev ? `<em class="evo">${tl('極大技（長押し・ゲージ満タンで撃てる）', 'Ultimate (hold; needs a full gauge)')}<br>${rubyHtml(ev.n, ev.r)}<br>${ev.f}</em>` : ''}${msDetail(lastSlot, pick[lastSlot])}`
     msBind()
     const bb = $('detail').querySelector('b'); if (bb) { bb.style.whiteSpace = 'nowrap'; bb.style.fontSize = ''; let fs = parseFloat(getComputedStyle(bb).fontSize); while (bb.scrollWidth > bb.clientWidth + 1 && fs > 9) { fs -= 0.5; bb.style.fontSize = fs + 'px' } }
   }
@@ -698,7 +723,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     const box = $('slots'); box.innerHTML = ''
     SLOTS.forEach(sl => {
       const d = document.createElement('div'); d.className = 'slot' + (sl.key === 'sp' ? ' sp' : '')
-      d.innerHTML = `<div class="slot-name">${sl.name}</div><button class="arw" data-d="-1" aria-label="前">${ARROW_L}</button><div class="slot-body">${slotBody(sl)}</div><button class="arw" data-d="1" aria-label="次">${ARROW_R}</button>`
+      d.innerHTML = `<div class="slot-name">${sl.name}</div><button class="arw" data-d="-1" aria-label="${tl('前', 'Previous')}">${ARROW_L}</button><div class="slot-body">${slotBody(sl)}</div><button class="arw" data-d="1" aria-label="${tl('次', 'Next')}">${ARROW_R}</button>`
       d.dataset.slot = sl.key; d.querySelector('.slot-body').dataset.ms = msInfo(sl.key, pick[sl.key]).l
       // 2026-11-25 本人「左右のボタンが反応が悪い」: click を待たず押した瞬間に切り替え、段は作り直さず中身だけ書き換える。
       // Unity への送信（コマの作り直し）は連打をまとめて1回
@@ -718,7 +743,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   }
   function renderStats() {
     const s = stats(pick.top, pick.core, pick.leg)
-    $('stats').innerHTML = STAT_ROWS.map(([n, k, lo, hi]) => {
+    $('stats').innerHTML = STAT_ROWS.map(([n0, k, lo, hi]) => {
+      const n = lang === 'en' ? STAT_EN[k] : n0
       const w = Math.max(6, Math.min(100, (s[k] - lo) / (hi - lo) * 100))
       return `<div class="st${w > 62 ? ' hi' : ''}"><span>${n}</span><i><u style="width:${w}%"></u></i></div>`
     }).join('')
@@ -788,7 +814,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     { id: 'sp', n: '必殺を撃つ', h: '右クリック／星ボタン' },
     { id: 'chain', n: 'チェイン・バインド', h: 'チェインを選んで撃つ' },
     { id: 'out', n: '的を場外へ落とす', h: '縁の外へ押し出す' },
-  ].filter(x => !(isTouch && x.pc))
+  ]
+  const PRAC_JA = {}; PRAC_ITEMS.forEach(x => { PRAC_JA[x.id] = { n: x.n, h: x.h } })
+  PRAC_ITEMS.splice(0, PRAC_ITEMS.length, ...PRAC_ITEMS.filter(x => !(isTouch && x.pc)))
   let pracDummy = 0, pracSp = 0
   let pracDone = {}
   try { pracDone = JSON.parse(store.get('koma-prac', '{}')) || {} } catch (e) { pracDone = {} }
@@ -820,10 +848,10 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   function pracHit(m) {
     $('psD').textContent = fmt(m.dd, 1) + '%'; $('psV').textContent = fmt(m.v, 1) + ' m/s'; $('psR').textContent = '…'
     $('psM').textContent = fmt(m.dm, 1) + '%'
-    if (m.pw) $('psP').textContent = `刃 -${fmt(m.pw[0], 1)}　円盤 -${fmt(m.pw[1], 1)}　軸 -${fmt(m.pw[2], 1)}`
+    if (m.pw) $('psP').textContent = tl(`刃 -${fmt(m.pw[0], 1)}　円盤 -${fmt(m.pw[1], 1)}　軸 -${fmt(m.pw[2], 1)}`, `Blade -${fmt(m.pw[0], 1)}  Disc -${fmt(m.pw[1], 1)}  Shaft -${fmt(m.pw[2], 1)}`)
   }
   function pracStat(m) { $('psR').textContent = fmt(m.dist, 1) + ' m' }
-  function pracSpLabel() { $('prSp').innerHTML = '必殺　' + (RUBY[pracSp] ? rubyHtml(SPECIALS[pracSp], RUBY[pracSp]) : SPECIALS[pracSp]); $('prEvo').innerHTML = '極大　' + rubyHtml(EVO[pracSp].n, EVO[pracSp].r) }
+  function pracSpLabel() { $('prSp').innerHTML = tl('必殺　', 'Special  ') + (RUBY[pracSp] ? rubyHtml(SPECIALS[pracSp], RUBY[pracSp]) : SPECIALS[pracSp]); $('prEvo').innerHTML = tl('極大　', 'Ultimate  ') + rubyHtml(EVO[pracSp].n, EVO[pracSp].r) }
   function pracStart() {
     if (!KB.ready) return
     practice = true; Snd.init(); Snd.play('ui', { vol: 0.6 })
@@ -878,7 +906,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       const full = ready && me.a === 1 && me.ok === 1
       $('spChip').classList.toggle('wait', ready && me.a === 1 && me.ok === 0); $('tSpBtn').classList.toggle('wait', ready && me.a === 1 && me.ok === 0)
       { const nn = Math.round(nd * 100); if ($('spChip').dataset.nd !== String(nn)) { $('spChip').dataset.nd = nn; $('spChip').style.setProperty('--nd', nn + '%') } }
-      { const rc = me.rc === 1 && me.a === 1; $('spChip').classList.toggle('rescue', rc); $('tSpBtn').classList.toggle('rescue', rc); const tx = $('spTxt'); const want = rc ? '復帰！　右クリック' : evoR ? '極大技　右クリック長押し' : '必殺　右クリック'; if (tx && tx.textContent !== want) tx.textContent = want }
+      { const rc = me.rc === 1 && me.a === 1; $('spChip').classList.toggle('rescue', rc); $('tSpBtn').classList.toggle('rescue', rc); const tx = $('spTxt'); const want = rc ? tl('復帰！　右クリック', 'Recover!  Right click') : evoR ? tl('極大技　右クリック長押し', 'Ultimate  Hold right click') : tl('必殺　右クリック', 'Special  Right click'); if (tx && tx.textContent !== want) tx.textContent = want }
       $('spChip').classList.toggle('full', full); $('spFill').style.width = Math.min(100, me.g * 100).toFixed(0) + '%'
       $('tBrace').classList.toggle('on', me.br === 1)
       $('tSpBtn').classList.toggle('full', full)
@@ -893,9 +921,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         el = tagEls[k.i] = document.createElement('div')
         el.className = 'tag' + (k.i === 0 ? ' me' : '') + (k.i === 1 && curMatch && curMatch.boss ? ' boss' : '')
         el.style.setProperty('--c', COLORS[k.i])
-        { const sp = document.createElement('span'); sp.textContent = k.i === 0 ? myName() : practice ? 'ダミー' : NAMES[k.i]; el.appendChild(sp)
-          if (k.i === 0 && !practice && msNames()[0]) { const mi = document.createElement('small'); mi.className = 'mei'; mi.textContent = '「' + msNames()[0] + '」'; el.appendChild(mi) } }
-        { const pb = document.createElement('div'); pb.className = 'pb'; pb.innerHTML = '<i title="刃"></i><i title="円盤"></i><i title="軸"></i>'; el.appendChild(pb) }
+        { const sp = document.createElement('span'); sp.textContent = k.i === 0 ? myName() : practice ? tl('ダミー', 'Dummy') : NAMES[k.i]; el.appendChild(sp)
+          if (k.i === 0 && !practice && msNames()[0]) { const mi = document.createElement('small'); mi.className = 'mei'; mi.textContent = tl('「' + msNames()[0] + '」', '"' + msNames()[0] + '"'); el.appendChild(mi) } }
+        { const pb = document.createElement('div'); pb.className = 'pb'; pb.innerHTML = `<i title="${tl('刃', 'Blade')}"></i><i title="${tl('円盤', 'Disc')}"></i><i title="${tl('軸', 'Shaft')}"></i>`; el.appendChild(pb) }
         $('tags').appendChild(el)
       }
       el.classList.toggle('out', k.a === 0)
@@ -909,12 +937,13 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   function koLog(m) {
     if (isTouch || practice) return
     let box = document.getElementById('koLog'); if (!box) { box = document.createElement('div'); box.id = 'koLog'; document.body.appendChild(box) }
-    const nm = practice ? 'ダミー' : NAMES[m.i] || ''
-    const why = m.why === 'out' ? '場外' : m.why === 'pit' ? '落下' : m.why === 'shaft' ? '軸折れ' : 'ダウン'
-    const row = document.createElement('div'); row.textContent = `${nm}　${why === 'ダウン' ? 'ダウン' : 'ダウン（' + why + '）'}`
+    const nm = practice ? tl('ダミー', 'Dummy') : NAMES[m.i] || ''
+    const why = koWhy(m.why), down = koWhy('')
+    const row = document.createElement('div'); row.textContent = `${nm}　${why === down ? down : tl(`ダウン（${why}）`, `${down} (${why})`)}`
     box.appendChild(row); while (box.children.length > 4) box.removeChild(box.firstChild)
     setTimeout(() => row.remove(), 4000)
   }
+  const koWhy = why => why === 'out' ? tl('場外', 'Out') : why === 'pit' ? tl('落下', 'Fell') : why === 'shaft' ? tl('軸折れ', 'Shaft broke') : tl('ダウン', 'Down')
   const SVGNS = 'http://www.w3.org/2000/svg'
   function lines(x, y, power) {
     const svg = $('lines')
@@ -996,10 +1025,11 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
    // 鳴っている効果音を消してから結果の音
     Snd.play(m.win ? 'win' : 'lose', { vol: 0.9 })
     const big = $('rsBig')
-    big.textContent = m.win ? '勝ち' : '負け'
+    big.textContent = m.win ? tl('勝ち', 'Victory') : tl('負け', 'Defeat')
     big.className = 'rs-big ' + (m.win ? 'win' : 'lose')
-    $('rsWhy').textContent = m.win ? '最後まで回り切った' : m.why === 'out' ? '場外に落ちた' : m.why === 'pit' ? '穴に落ちた' : m.why === 'shaft' ? '軸が折れた' : '回転が尽きた'
-    $('rsLine').textContent = `${m.rank ? m.rank + '位／' + m.of + '人　' : ''}${Math.floor(m.time)}秒　削った回転 ${Math.round(m.dealt)}　上からの一撃 ${m.aerial}回　必殺 ${m.specials}回`
+    $('rsWhy').textContent = m.win ? tl('最後まで回り切った', 'Last one spinning') : m.why === 'out' ? tl('場外に落ちた', 'Fell out of the arena') : m.why === 'pit' ? tl('穴に落ちた', 'Fell into the pit') : m.why === 'shaft' ? tl('軸が折れた', 'Shaft broke') : tl('回転が尽きた', 'Ran out of spin')
+    $('rsLine').textContent = tl(`${m.rank ? m.rank + '位／' + m.of + '人　' : ''}${Math.floor(m.time)}秒　削った回転 ${Math.round(m.dealt)}　上からの一撃 ${m.aerial}回　必殺 ${m.specials}回`,
+      [m.rank ? 'Rank ' + m.rank + '/' + m.of : '', Math.floor(m.time) + 's', 'Spin dealt ' + Math.round(m.dealt), 'Hits from above ' + m.aerial, 'Specials ' + m.specials].filter(Boolean).join(' · '))
     $('onoma').classList.remove('on'); $('banner').classList.remove('on')
     // 経験値: 勝てば多い。相手が多いほど・上から当てた回数・必殺の回数で少し増える
     let gain = (m.win ? 70 + 30 * matchCpu : 25 + 10 * matchCpu) + Math.min(40, m.aerial * 8) + Math.min(30, m.specials * 10)
@@ -1014,12 +1044,12 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         if (next >= 3) {
           gain += 120 + 60 * cm.t
           if (cm.t === (prof.lt | 0)) { prof.lt = cm.t + 1; prof.ls = 0; ladSel = -1 } else { prof.rs = prof.rs || {}; prof.rs[cm.t] = 0 }
-          ldrMsg = `<b>${T.n}級 突破</b>${cm.t + 1 < TIERS.length ? `次は ${TIERS[cm.t + 1].n}級` : '勝ち抜き戦を制覇した'}`
+          ldrMsg = `<b>${tl(`${T.n}級 突破`, `${tierName(T)} cleared`)}</b>${cm.t + 1 < TIERS.length ? tl(`次は ${TIERS[cm.t + 1].n}級`, `Next: ${tierName(TIERS[cm.t + 1])}`) : tl('勝ち抜き戦を制覇した', 'You cleared the whole Ladder')}`
         } else {
           if (cm.t === (prof.lt | 0)) prof.ls = next; else { prof.rs = prof.rs || {}; prof.rs[cm.t] = next }
-          ldrMsg = `<b>${T.n}級　${cm.step + 1}/3 勝ち抜き</b>${next === 2 ? `次はボス ${T.boss.n}` : '次は2戦目'}`
+          ldrMsg = `<b>${tl(`${T.n}級　${cm.step + 1}/3 勝ち抜き`, `${tierName(T)}  ${cm.step + 1}/3 won`)}</b>${next === 2 ? tl(`次はボス ${T.boss.n}`, `Next: boss ${T.boss.n}`) : tl('次は2戦目', 'Next: match 2')}`
         }
-      } else ldrMsg = `<b>${T.n}級　${cm.step + 1}/3</b>${cm.boss ? `ボス ${T.boss.n}` : `${cm.step + 1}戦目`}からやり直し`
+      } else ldrMsg = `<b>${tierName(T)}  ${cm.step + 1}/3</b>${tl(`${cm.boss ? `ボス ${T.boss.n}` : `${cm.step + 1}戦目`}からやり直し`, `Restart from ${cm.boss ? `the boss ${T.boss.n}` : `match ${cm.step + 1}`}`)}`
     }
     prof.xp += gain
     // 熟練度: この試合で付けていたパーツに秒・勝ち・倒した数を足す。段が上がった物は結果に出す
@@ -1045,27 +1075,27 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     prof.ach = prof.ach || {}
     const newAch = ACH.filter(a => !prof.ach[a.id] && a.ok(m, matchCpu))
     for (const a of newAch) prof.ach[a.id] = Date.now()
-    if (newAch.length && !prof.title) prof.title = newAch[0].t
+    if (newAch.length && !prof.title) prof.title = newAch[0].tj
     saveProf()
     { const ups = msUp.filter(u => u.l1 > u.l0 && u.l0 >= 1), box = $('rsMs')
       box.hidden = !ups.length
       box.innerHTML = ups.map(u => { const pa = slotOf(u.k).parts[u.i], f = u.l1 >= 5 ? 100 : Math.round((u.p1 - MS_T[u.l1 - 1]) / (MS_T[u.l1] - MS_T[u.l1 - 1]) * 100)
-        return `<div class="ms-row"><span class="ms-n"><small>熟練</small>${pa.n}</span><i class="ms-bar"><u style="width:${f}%"></u></i><b class="ms-l l${u.l1}">${MS_ROMAN[u.l0]} → ${MS_ROMAN[u.l1]}</b></div>${u.l1 >= 5 ? '<div class="ms-mei">最大。装備ページで銘を刻める</div>' : ''}` }).join('') }
+        return `<div class="ms-row"><span class="ms-n"><small>${tl('熟練', 'Mastery')}</small>${pa.n}</span><i class="ms-bar"><u style="width:${f}%"></u></i><b class="ms-l l${u.l1}">${MS_ROMAN[u.l0]} → ${MS_ROMAN[u.l1]}</b></div>${u.l1 >= 5 ? `<div class="ms-mei">${tl('最大。装備ページで銘を刻める', 'Max. Engrave a name on the Gear page')}</div>` : ''}` }).join('') }
     $('rsLdr').hidden = !ldrMsg; $('rsLdr').innerHTML = ldrMsg
     $('rsAch').hidden = !newAch.length
-    $('rsAch').innerHTML = newAch.length ? `<b>挑戦達成</b>${newAch.map(a => `称号「${a.t}」　${a.d}`).join('<br>')}` : ''
-    $('btnAgain').textContent = cm ? (m.win ? (cm.step >= 2 ? (cm.t + 1 < TIERS.length ? '次の階級へ' : 'もう一回') : '次の試合へ') : '再挑戦') : 'もう一回'
+    $('rsAch').innerHTML = newAch.length ? `<b>${tl('挑戦達成', 'Challenge complete')}</b>${newAch.map(a => tl(`称号「${a.t}」　${a.d}`, `Title "${a.t}"  ${a.d}`)).join('<br>')}` : ''
+    $('btnAgain').textContent = cm ? (m.win ? (cm.step >= 2 ? (cm.t + 1 < TIERS.length ? tl('次の階級へ', 'Next tier') : tl('もう一回', 'Again')) : tl('次の試合へ', 'Next match')) : tl('再挑戦', 'Retry')) : tl('もう一回', 'Again')
     const lv1 = levelOf(prof.xp)
     m.gain = gain; m.lvBefore = lv0; m.lvAfter = lv1
     // 2026-12-09 Codex: レベルアップの枠を後から出すとボタンが下へずれる。中身と場所は先に入れて、見せるのだけ後にする
     { const up = $('rsUp'), names = []
       for (let l = lv0 + 1; l <= lv1; l++) for (const u of UNLOCKS[l]) names.push(unlockName(u))
-      up.innerHTML = lv1 > lv0 ? `<b>LEVEL UP　Lv${lv0} → Lv${lv1}</b>解放: ${names.join('、')}` : ''
+      up.innerHTML = lv1 > lv0 ? `<b>LEVEL UP　Lv${lv0} → Lv${lv1}</b>${tl('解放: ', 'Unlocked: ')}${names.join(SEP())}` : ''
       up.hidden = lv1 <= lv0; up.classList.add('wait') }
-    $('rsLv').textContent = lv0; $('rsName').textContent = myName() + (msNames()[0] ? `　「${msNames()[0]}」` : '')
-    $('rsGain').textContent = `+${gain} EXP　+${m.coin} コイン`
+    $('rsLv').textContent = lv0; $('rsName').textContent = myName() + (msNames()[0] ? tl(`　「${msNames()[0]}」`, `  "${msNames()[0]}"`) : '')
+    $('rsGain').textContent = tl(`+${gain} EXP　+${m.coin} コイン`, `+${gain} EXP  +${m.coin} coins`)
     $('rsDmg').hidden = m.win && !wasDmg
-    $('rsDmg').innerHTML = `<span>${m.win ? 'パーツが傷んだまま' : 'パーツが傷んだ'}　次の試合は耐久7割から</span><button id="rsFix" class="btn-sub">修理 ${REPAIR}</button>`
+    $('rsDmg').innerHTML = `<span>${tl(`${m.win ? 'パーツが傷んだまま' : 'パーツが傷んだ'}　次の試合は耐久7割から`, `${m.win ? 'Parts still damaged' : 'Parts damaged'}. Next match starts at 70% durability`)}</span><button id="rsFix" class="btn-sub">${tl('修理', 'Repair')} ${COIN_SVG}${REPAIR}</button>`
     $('rsFix').disabled = (prof.coin | 0) < REPAIR
     $('rsFix').onclick = () => { if (repair()) { $('rsDmg').hidden = true } }
     const bar = $('rsXp'), box = bar.parentNode
@@ -1139,10 +1169,10 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const oldMute = store.get('koma-mute', '0') === '1'
   let bgmOn = store.get('koma-bgm', oldMute ? '0' : '1') === '1', sfxOn = store.get('koma-se', oldMute ? '0' : '1') === '1'
   let muted = !bgmOn && !sfxOn
-  function setSens(v) { camSens = Math.max(0.5, Math.min(2, Math.round(v * 10) / 10)); store.set('koma-sens', String(camSens)); $('sensV').textContent = camSens.toFixed(1) + '倍'; $('sensIn').value = camSens }
+  function setSens(v) { camSens = Math.max(0.5, Math.min(2, Math.round(v * 10) / 10)); store.set('koma-sens', String(camSens)); $('sensV').textContent = camSens.toFixed(1) + tl('倍', 'x'); $('sensIn').value = camSens }
   $('sensIn').oninput = e => setSens(+e.target.value)
   setSens(camSens)
-  function applyMute() { muted = !bgmOn && !sfxOn; Snd.setParts(bgmOn, sfxOn); Snd.setMute(muted); store.set('koma-bgm', bgmOn ? '1' : '0'); store.set('koma-se', sfxOn ? '1' : '0'); store.set('koma-mute', muted ? '1' : '0'); $('btnBgm').textContent = bgmOn ? 'オン' : 'オフ'; $('btnSe').textContent = sfxOn ? 'オン' : 'オフ'; $('muteX').hidden = !muted; $('muteWave').style.display = muted ? 'none' : '' }
+  function applyMute() { muted = !bgmOn && !sfxOn; Snd.setParts(bgmOn, sfxOn); Snd.setMute(muted); store.set('koma-bgm', bgmOn ? '1' : '0'); store.set('koma-se', sfxOn ? '1' : '0'); store.set('koma-mute', muted ? '1' : '0'); $('btnBgm').textContent = bgmOn ? tl('オン', 'On') : tl('オフ', 'Off'); $('btnSe').textContent = sfxOn ? tl('オン', 'On') : tl('オフ', 'Off'); $('muteX').hidden = !muted; $('muteWave').style.display = muted ? 'none' : '' }
   applyMute()
   $('btnMute').onclick = () => { const on = muted; bgmOn = on; sfxOn = on; Snd.init(); applyMute() }
   $('btnBgm').onclick = () => { bgmOn = !bgmOn; Snd.init(); applyMute() }
@@ -1150,9 +1180,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   // 名前: 全角8文字まで。NGは保存せず「その名前は使えません」（言葉は出さない）
   function saveName() {
     const v = cleanName($('nameIn').value); const msg = $('nameMsg')
-    if (v && window.NG && NG.bad(v)) { msg.textContent = 'その名前は使えません'; msg.className = 'nm bad'; return false }
+    if (v && window.NG && NG.bad(v)) { msg.textContent = tl('その名前は使えません', 'That name cannot be used'); msg.className = 'nm bad'; return false }
     prof.name = v; saveProf(); $('nameIn').value = v
-    msg.textContent = v ? '保存しました' : '「あなた」のままです'; msg.className = 'nm ok'
+    msg.textContent = v ? tl('保存しました', 'Saved') : tl('「あなた」のままです', 'Stays "You"'); msg.className = 'nm ok'
     renderHeader(); return true
   }
   $('btnName').onclick = () => { Snd.play('ui', { vol: 0.4 }); saveName() }
@@ -1162,8 +1192,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   let wipeT = 0
   $('btnWipe').onclick = () => {
     const b = $('btnWipe')
-    if (!wipeT) { b.textContent = 'もう一度押すと消えます'; wipeT = setTimeout(() => { wipeT = 0; b.textContent = 'レベルと戦績を消す' }, 3500); return }
-    clearTimeout(wipeT); wipeT = 0; b.textContent = 'レベルと戦績を消す'
+    if (!wipeT) { b.textContent = tl('もう一度押すと消えます', 'Press again to erase'); wipeT = setTimeout(() => { wipeT = 0; b.textContent = tl('レベルと戦績を消す', 'Erase level and record') }, 3500); return }
+    clearTimeout(wipeT); wipeT = 0; b.textContent = tl('レベルと戦績を消す', 'Erase level and record')
     prof.xp = 0; prof.win = 0; prof.lose = 0; prof.seen = 1; Object.assign(prof, { lt: 0, ls: 0, rs: {}, ach: {}, stw: [], title: '', achSeen: 0, coin: 0, up: {}, dmg: false }); ladSel = -1; saveProf(); fixPick(); renderEverything()
   }
   function renderEverything() { renderHome(); renderGrow(); renderSet(); renderRec(); renderHeader(); if (curPg === 'gear') buildSlots(); sendLoadout() }
@@ -1302,6 +1332,141 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     }, 2000)
   }
 
+
+  // ---------- 英語の文言（2026-12-10）。表は日本語のまま持ち、applyLang が今の言語を中身に書き込む ----------
+  // 名前: カタカナの技・パーツはもとの英語、漢字の名前は英語に。説明は「起きる事と反動」だけ（評価の言葉は使わない）
+  const STAGE_EN = ["Abyss Bowl", "King's Hill", "Turntable", "Möbius Arena"]
+  const EN_SLOTS = [
+    { name: 'Upper', parts: [
+      ['Blood Fang', 'Offense-focused', 'Deals more damage on hit. Thin defense.'],
+      ['Aegis Wall', 'Hard to knock back', 'Heavy. Hard to knock back when hit.'],
+      ['Zephyr Wing', 'Steers in midair', 'Light. Can change direction in midair.'],
+      ['Vortex Edge', 'Balanced', 'Middling offense and defense.'],
+      ['Lunatic Scythe', 'One big hit', 'Takes a large chunk on a hit. Thin defense.'] ] },
+    { name: 'Core', parts: [
+      ['Eternal Core', 'Spins longer', 'Spin lasts a long time. Movement is a little sluggish.'],
+      ['Sonic Core', 'Short dash wait', 'Short wait between dashes. Spin drains faster.'],
+      ['Gravity Core', 'Heavy', 'Heavy. Hard to push around.'],
+      ['Phoenix Core', 'Fast charge', 'The special gauge fills quickly.'],
+      ['Abyss Core', 'Drains spin', 'Recovers part of the spin you knock off.'] ] },
+    { name: 'Tip', parts: [
+      ['Titan Base', 'Holds its ground', 'Braces so you are hard to knock away.'],
+      ['Stinger Needle', 'Slides a lot', 'Slides easily. Spin drains slowly.'],
+      ["Heaven's Spring", 'Jumps high', 'Jumps high. Hits from above land heavy.'],
+      ['Phantom Wheel', 'Fast on its feet', 'Fast on its feet. Spin drains faster.'],
+      ['Claymore Spike', 'Grip and jump', 'Grip and jump rise a little.'] ] },
+    { name: 'Spin', parts: [
+      ['Right Spin', 'Standard', 'Ordinary spin.'],
+      ['Left Spin', 'Reverse spin', 'Deals 12% more damage to right-spinning opponents.'] ] },
+    { name: 'Special', parts: [
+      ['Meteor Judgment', 'Drops from above', 'Drops from straight above and a shockwave spreads. You cannot dash while it plays.'],
+      ['Tempest Vortex', 'Tornado lifts', 'A tornado lifts opponents and blasts them away at the end. No other special during the tornado.'],
+      ['Phantom Raid', '3 straight rushes', 'Rush a nearby opponent 3 times in a row. You cannot dash during the rush.'],
+      ['Aegis Reverse', 'Shield reflects', 'A shield knocks back anyone it touches and your spin recovers. No other special while shielded.'],
+      ['Gravity Anchor', 'Heavy and still', 'You become heavy and stay put; whoever hits you is knocked back. No other special meanwhile.'],
+      ['Last Spiral', 'Comeback hit', 'Usable below 30% spin. The lower your spin, the more damage. You pause briefly before it fires.'],
+      ['Glacial Arrow', 'Ice arrow rush', 'Rush in as an ice arrow; whoever it hits is frozen. You cannot dash during the rush.'],
+      ['Chain Bind', 'Chain throw', 'Link to a nearby opponent with a chain, swing them around and throw. No other special while linked.'],
+      ['Sonic Trail', 'Light trail cuts', 'The band of light along your path cuts and knocks back opponents.'],
+      ['Phantom Mirage', '2 light clones', 'Two light clones follow you and hit opponents.'],
+      ['Berserk Drive', 'Goes berserk', 'Below 50% spin you go berserk: speed and attack rise but controls respond poorly. When it ends your spin drops sharply and you stagger.'] ] },
+    { name: 'Passive', parts: [
+      ['None', 'None', 'No passive equipped.'],
+      ['Wrath', 'Boost in a pinch', 'Attack +25% while spin is below 30%.'],
+      ['Skyward', 'Boost in the air', 'Dive attacks deal more damage while airborne.'],
+      ['Soul Eater', 'Heal on hit', 'Recover 10% of the damage you deal.'],
+      ['Thunder Mark', 'Lightning on 3 hits', 'Lightning strikes after you land 3 hits.'],
+      ['Unbroken', 'Revive once', 'At 0 spin, revive once with 15% spin. Does not work on ring-outs.'],
+      ['Crimson Trail', 'Fire trail', 'Fire stays along your path and burns opponents who step on it.'],
+      ['Shadow Clone', 'Afterimage hits', 'The afterimage left after a dash knocks back opponents it touches.'],
+      ['Black Iron Shield', 'Blocks one hit', 'Every 3 hits you take, the next hit is negated and the shield shatters.'],
+      ['Shattered Oath', 'Gains from breaks', 'Each time a part breaks, attack +10% (up to 3 times). Defense stays thin from the break.'],
+      ['Last Stand', 'Edge comeback', 'Recover from clinging to the edge to gain attack and speed for a while. Miss the recovery and you fall.'],
+      ['Counter Fang', 'Double on counter', 'Hit back right after being knocked away for 2x damage. No effect when you strike first.'],
+      ['Adamant Shaft', 'Sturdy shaft', 'Shaft wear is halved. Slightly heavier, and speed drops 10%.'],
+      ['Prey on the Weak', 'Hunts the weak', 'Deals 20% more damage to the opponent with the least spin. No effect on healthy opponents.'],
+      ['Still Water', 'Spin quietly', 'While spinning almost still, spin slowly recovers (up to 50%, max 20% per match; the gauge does not rise). Moving stops it.'] ] },
+  ]
+  const EN_EVO = [
+    ['Apocalypse Meteor', 'Rock erupts at the landing point and sends opponents flying.'],
+    ['Tempest Zeus', 'Lightning keeps striking around you during the tornado.'],
+    ['Phantom Hexa', '6 rushes. Afterimages remain.'],
+    ['Aegis Trinity', 'A triple shield reflects attacks, then shatters at the end.'],
+    ['Gravity Dominion', 'Opponents who enter the field underfoot are slowed.'],
+    ['Last Eclipse', 'A red-black vortex with 1.5x damage.'],
+    ['Glacial Berg', 'Icebergs remain along your path and chip anyone who touches them.'],
+    ['Chain Cerberus', 'Links 2 opponents and swings them around.'],
+    ['Sonic Zero', 'Leaves a thick, long band of light.'],
+    ['Mirage Quad', 'The light clones grow to 4.'],
+    ['Ragna Berserker', 'Berserk for longer. Claw marks remain along your path. When it ends your spin drops sharply and you stagger (a little comes back for each KO).'],
+  ]
+  const EN_TIERS = [['Bronze', 'Steel Baron'], ['Silver', 'Blaze Drake'], ['Gold', 'Frost Queen'], ['Platinum', 'Void Kaiser'], ['Ragnarok', 'Ragnarok Zero']]
+  const EN_ACH = {
+    win1: ['First Blood', 'Win a match'],
+    out1: ['Ring-Out', 'Knock an opponent out of the arena with your own hit'],
+    air5: ['Hammer from Heaven', 'Land 5 hits from above in one match'],
+    vs3: ['Triple Threat', 'Win a match against 3 opponents'],
+    clean: ['Iron Wall', 'Win with 70% or more of your spin left'],
+    fast: ['Blitz', 'Win within 40 seconds'],
+    sp3: ['Special Ace', 'Fire 3 specials in one match'],
+    kos3: ['Annihilation', 'Knock out 3 opponents yourself in one match'],
+    long: ['Endless Spin', 'Win after fighting 120 seconds or more'],
+    stages: ['Total Conquest', 'Win on all 4 stages'],
+    win30: ['Veteran', 'Reach 30 total wins'],
+    ladder: ['Ragnarok Champion', 'Clear the Ladder all the way'],
+  }
+  const EN_UPG = { atk: ['Sharpen Blade', 'Damage you deal rises 3% per level'], def: ['Thicken Disc', 'Damage you take falls 3% per level'], stam: ['Tune Core', 'Your spin amount rises 3% per level'] }
+  const EN_PRAC = {
+    dash: ['Hit with a dash', 'Left click / drag right and release'],
+    air: ['Hit from midair', 'Jump, then dash in midair'],
+    upper: ['Uppercut', 'Tilt with a double tap of WASD, then hit'],
+    brace: ['Hold on with brace', 'F / brace button to hold on'],
+    cling: ['Cling to the edge', 'You catch on when you slip over the edge'],
+    sp: ['Fire a special', 'Right click / star button'],
+    chain: ['Chain Bind', 'Pick Chain Bind and fire'],
+    out: ['Knock the target out', 'Push it past the edge'],
+  }
+  const EN_NAMES0 = ['You', 'Crimson Garm', 'Iron Golem', 'Mirage Viper']
+  let JA = null
+  function applyLang() {
+    const en = lang === 'en'
+    if (!JA) JA = {
+      slots: SLOTS.map(sl => ({ name: sl.name, parts: sl.parts.map(p => ({ n: p.n, d: p.d, f: p.f })) })),
+      evo: EVO.map(e => ({ n: e.n, r: e.r, f: e.f })), tiers: TIERS.map(T => [T.n, T.boss.n]),
+      ach: ACH.map(a => ({ t: a.t, d: a.d })), upg: UPG.map(u => ({ n: u.n, d: u.d })), names: NAMES0.slice(),
+    }
+    document.documentElement.lang = lang
+    SLOTS.forEach((sl, i) => {
+      sl.name = en ? EN_SLOTS[i].name : JA.slots[i].name
+      sl.parts.forEach((p, j) => { const e = en ? EN_SLOTS[i].parts[j] : null; p.n = e ? e[0] : JA.slots[i].parts[j].n; p.d = e ? e[1] : JA.slots[i].parts[j].d; p.f = e ? e[2] : JA.slots[i].parts[j].f })
+    })
+    slotOf('sp').parts.forEach((p, i) => { p.x = tl(`必要ゲージ${SP_NEED[i]}%`, `Gauge needed ${SP_NEED[i]}%`) })
+    SPECIALS.length = 0; slotOf('sp').parts.forEach(p => SPECIALS.push(p.n))
+    for (const k in RUBY) delete RUBY[k]; if (!en) RUBY[10] = 'ベルセルク・ドライブ'
+    EVO.forEach((e, i) => { e.n = en ? EN_EVO[i][0] : JA.evo[i].n; e.r = en ? '' : JA.evo[i].r; e.f = en ? EN_EVO[i][1] : JA.evo[i].f })
+    TIERS.forEach((T, i) => { T.n = en ? EN_TIERS[i][0] : JA.tiers[i][0]; T.boss.n = en ? EN_TIERS[i][1] : JA.tiers[i][1] })
+    ACH.forEach((a, i) => { if (!a.tj) a.tj = JA.ach[i].t; a.t = en ? EN_ACH[a.id][0] : JA.ach[i].t; a.d = en ? EN_ACH[a.id][1] : JA.ach[i].d })
+    UPG.forEach((u, i) => { u.n = en ? EN_UPG[u.k][0] : JA.upg[i].n; u.d = en ? EN_UPG[u.k][1] : JA.upg[i].d })
+    PRAC_ITEMS.forEach(x => { const o = PRAC_JA[x.id]; x.n = en ? EN_PRAC[x.id][0] : o.n; x.h = en ? EN_PRAC[x.id][1] : o.h })
+    NAMES0.forEach((_, i) => { NAMES0[i] = en ? EN_NAMES0[i] : JA.names[i] })
+    NAMES = NAMES0.slice()
+    // 静的な文言（index.html の data-en / data-en-aria / data-en-ph）
+    document.querySelectorAll('[data-en]').forEach(e => { if (e._ja === undefined) e._ja = e.innerHTML; e.innerHTML = en ? e.dataset.en : e._ja })
+    document.querySelectorAll('[data-en-aria]').forEach(e => { if (e._jaA === undefined) e._jaA = e.getAttribute('aria-label'); e.setAttribute('aria-label', en ? e.dataset.enAria : e._jaA) })
+    document.querySelectorAll('[data-en-ph]').forEach(e => { if (e._jaP === undefined) e._jaP = e.getAttribute('placeholder'); e.setAttribute('placeholder', en ? e.dataset.enPh : e._jaP) })
+    if (wipeT) { clearTimeout(wipeT); wipeT = 0 }
+    $('btnWipe').textContent = tl('レベルと戦績を消す', 'Erase level and record')
+    $('ldText').textContent = tl('スタジアム設営中', 'Setting up the stadium')
+  }
+  function setLang(l) {
+    if (l === lang) return
+    lang = l; store.set('koma-lang', l); applyLang(); setSens(camSens)
+    fightBtn(); renderEverything(); renderFace(); renderSets()
+  }
+  document.querySelectorAll('#langSeg button').forEach(b => b.onclick = () => { Snd.play('ui', { vol: 0.4 }); setLang(b.dataset.l) })
+  KB.setLang = setLang; KB.lang = () => lang
+
+  applyLang(); setSens(camSens); applyMute()
   show('title')
-  renderHeader(); fightBtn()
+  renderHeader(); renderSet(); fightBtn()
 })()
