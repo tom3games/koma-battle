@@ -49,6 +49,7 @@ public partial class KomaBoot : MonoBehaviour
     int endWin = -1; string endWhy = ""; float endT;
     System.Random rng = new System.Random();
     // 勝ち抜き戦（2026-12-09）: 次の試合の CPU を指定する。cpuFix[i] = {上, 芯, 足, 必殺, パッシブ, 左回転}（null ならランダム）
+    float pGaugeMul = 1f;   // 熟練度（2026-12-09 v=62）: 必殺のたまりの倍率
     float pAtkMul = 1f, pDefMul = 1f, pStamMul = 1f, pDurStart = 1f;   // コイン（2026-12-09）: 強化の倍率と、修理しなかった時の始まりの耐久（割合）
     int[][] cpuFix = new int[4][]; float[] cpuSpinMul = { 1f, 1f, 1f, 1f }; float cpuReactMul = 1f;
 
@@ -197,6 +198,7 @@ public partial class KomaBoot : MonoBehaviour
             case "auto": autoPlayer = N(0) > 0; break;
             case "cpuset": { int ci = Mathf.Clamp((int)N(0), 1, 3); cpuFix[ci] = new[] { (int)N(1), (int)N(2), (int)N(3), (int)N(4), (int)N(5), (int)N(6) }; cpuSpinMul[ci] = nums.Length > 7 ? N(7) : 1f; break; }   // 勝ち抜き戦: CPU i の装備と回転の量（倍率）
             case "cpuspin": for (int ci = 1; ci < 4; ci++) cpuSpinMul[ci] = Mathf.Clamp(N(0), 0.3f, 3f); break;   // 勝ち抜き戦: ランダムの CPU 全員の回転の量（倍率）
+            case "gmod": pGaugeMul = Mathf.Clamp(N(0), 0.8f, 1.5f); break;
             case "pmod": pAtkMul = Mathf.Clamp(N(0), 0.5f, 2f); pDefMul = Mathf.Clamp(N(1), 0.5f, 2f); pStamMul = Mathf.Clamp(N(2), 0.5f, 2f); pDurStart = Mathf.Clamp(N(3), 0.1f, 1f); break;   // 自分のコマ: 攻撃・守り・持久の倍率、パーツの始まりの耐久
             case "cpuclear": for (int ci = 0; ci < 4; ci++) { cpuFix[ci] = null; cpuSpinMul[ci] = 1f; } cpuReactMul = 1f; break;
             case "cpureact": cpuReactMul = Mathf.Clamp(N(0), 0.3f, 3f); break;   // 勝ち抜き戦: CPU のダッシュの間（小さいほど手が早い）
@@ -350,7 +352,7 @@ public partial class KomaBoot : MonoBehaviour
         if (!practice)
         {
             player.st.atk *= pAtkMul; player.st.def *= pDefMul; player.baseAtk = player.st.atk; player.atk0 = player.st.atk;
-            player.spinMax *= pStamMul; player.spin = player.spinMax;
+            player.st.gaugeRate *= pGaugeMul; player.spinMax *= pStamMul; player.spin = player.spinMax;
             player.pb0 = player.pbm0 * pDurStart; player.pb1 = player.pbm1 * pDurStart; player.pb2 = player.pbm2 * pDurStart;
         }
         countStarted = false;

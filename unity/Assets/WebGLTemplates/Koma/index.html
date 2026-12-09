@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@500;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="TemplateData/ui.css?v=61">
+<link rel="stylesheet" href="TemplateData/ui.css?v=62">
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
@@ -97,6 +97,7 @@
         <div class="gr-rec" id="grRec"></div>
       </div>
       <div class="shop" id="shop"></div>
+      <div class="mastery" id="mastery"></div>
       <ol class="ladder" id="ladder"></ol>
     </div>
   </section>
@@ -116,6 +117,7 @@
       <div class="nm" id="nameMsg"></div>
       <div class="set-row ic-row"><span>アイコン</span><button id="icEdit" class="btn-sub ic-edit" aria-label="顔をつくる"></button></div>
       <div class="set-row"><span>音</span><button id="btnSound" class="btn-sub">オン</button></div>
+      <div class="set-row sens-row"><span>カメラ感度</span><div class="sens-box"><input id="sensIn" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="カメラ感度"><b id="sensV">1.0倍</b></div></div>
       <div class="set-how" id="how"></div>
       <div class="set-row small"><span>記録</span><button id="btnWipe" class="btn-sub">レベルと戦績を消す</button></div>
       <div class="set-credit">効果音: CC0（Kenney ほか）／BGM: Suno で作成</div>
@@ -195,6 +197,7 @@
     <div class="rs-dmg" id="rsDmg" hidden></div>
     <div class="rs-up" id="rsUp" hidden></div>
     <div class="rs-up rs-ach" id="rsAch" hidden></div>
+    <div class="rs-up rs-ms" id="rsMs" hidden></div>
     <div class="rs-btns">
       <button id="btnAgain" class="btn-main">もう一回</button>
       <button id="btnParts" class="btn-sub">装備を変える</button>
@@ -238,9 +241,9 @@
 })();
 window.KB_BUILD = { loader: "Build/{{{ LOADER_FILENAME }}}", data: "Build/{{{ DATA_FILENAME }}}", framework: "Build/{{{ FRAMEWORK_FILENAME }}}", code: "Build/{{{ CODE_FILENAME }}}", company: "{{{ COMPANY_NAME }}}", product: "{{{ PRODUCT_NAME }}}", version: "{{{ PRODUCT_VERSION }}}" };
 </script>
-<script src="TemplateData/sfx.js?v=61"></script>
-<script src="TemplateData/ng-words.js?v=61"></script>
-<script src="TemplateData/face.js?v=61"></script>
-<script src="TemplateData/ui.js?v=61"></script>
+<script src="TemplateData/sfx.js?v=62"></script>
+<script src="TemplateData/ng-words.js?v=62"></script>
+<script src="TemplateData/face.js?v=62"></script>
+<script src="TemplateData/ui.js?v=62"></script>
 </body>
 </html>

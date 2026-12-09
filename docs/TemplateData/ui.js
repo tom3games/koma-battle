@@ -156,6 +156,29 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const saveProf = () => store.set('koma-prof', JSON.stringify(prof))
   const myLv = () => levelOf(prof.xp)
 
+  // ---------- パーツの熟練度（2026-12-09 v=62）。使った秒数・勝ち・倒した数で5段。保存は prof.ms['top:0'] = {t,w,k,n} ----------
+  const MS_KEYS = ['top', 'core', 'leg', 'sp', 'pas']
+  const MS_T = [1, 500, 2000, 4500, 9000]   // 段1〜5に届く点（点 = 秒 + 勝ち×20 + 倒した数×10）。段1は使い始め
+  const MS_ROMAN = ['', 'I', 'II', 'III', 'IV', 'V']
+  const MS_GAUGE = 0.02   // 必殺のたまり: 付けている5パーツの平均の段 × 2%
+  const msPt = e => e ? e.t + 20 * e.w + 10 * e.k : 0
+  const msLv = p => { let l = 0; for (let i = 0; i < MS_T.length; i++) if (p >= MS_T[i]) l = i + 1; return l }
+  const msEntry = (key, i) => { const e = prof.ms && prof.ms[key + ':' + i]; return e || null }
+  const msInfo = (key, i) => { const e = key === 'pas' && !i ? null : msEntry(key, i), p = msPt(e), l = msLv(p); return { e, p, l, next: l >= 5 ? 0 : MS_T[l], prev: l ? MS_T[l - 1] : 0, mei: e && e.n || '' } }
+  { // 保存の読み込み: 壊れていても捨てる。数は整数・上限つき、銘は6字・NG語なし・最大段のみ
+    const ms = {}, src = prof.ms && typeof prof.ms === 'object' && !Array.isArray(prof.ms) ? prof.ms : {}
+    for (const id in src) {
+      const m = /^(top|core|leg|sp|pas):(\d{1,2})$/.exec(id), e = src[id]; if (!m || !e || typeof e !== 'object') continue
+      const n = v => Math.max(0, Math.min(99999999, Math.floor(+v) || 0))
+      const nm = typeof e.n === 'string' ? e.n.replace(/[\u0000-\u001f<>&"']/g, '').trim().slice(0, 6) : ''
+      const o = { t: n(e.t), w: n(e.w), k: n(e.k) }; if (nm && !(window.NG && NG.bad(nm)) && msLv(msPt(o)) >= 5) o.n = nm
+      ms[id] = o
+    }
+    prof.ms = ms
+  }
+  const msGauge = p => 1 + MS_GAUGE * MS_KEYS.reduce((a, k) => a + msInfo(k, p[k]).l, 0) / MS_KEYS.length
+  const msNames = () => { const o = []; for (const k of MS_KEYS) { const n = msInfo(k, pick[k]).mei; if (n) o.push(n) } return o }
+
   const pick = { top: 0, core: 0, leg: 0, dir: 0, sp: 0, pas: 0 }
   try { const s = JSON.parse(store.get('koma-pick2', 'null')); if (s) Object.assign(pick, s) } catch (e) {}
   const fixPick = () => { for (const sl of SLOTS) if (!(pick[sl.key] >= 0 && pick[sl.key] < sl.parts.length) || needLv(sl.key, pick[sl.key]) > myLv()) pick[sl.key] = 0 }
@@ -518,8 +541,14 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       prof.coin -= cost; prof.up = prof.up || {}; prof.up[k] = lv + 1; saveProf(); Snd.play('spring', { vol: 0.6, rate: 1.2 }); renderEverything()
     })
   }
+  function renderMastery() {
+    const rows = []
+    MS_KEYS.forEach(k => slotOf(k).parts.forEach((pa, i) => { const mi = msInfo(k, i); if (mi.l) rows.push({ k, i, pa, mi }) }))
+    rows.sort((a, b) => b.mi.p - a.mi.p)
+    $('mastery').innerHTML = `<div class="ms-title">熟練度<small>使ったパーツが育つ</small></div>` + (rows.length ? rows.map(r => `<div class="ms-row"><span class="ms-n"><small>${slotOf(r.k).name}</small>${r.pa.n}${r.mi.mei ? `<em>「${r.mi.mei}」</em>` : ''}</span><i class="ms-bar"><u style="width:${msBar(r.mi)}%"></u></i><b class="ms-l l${r.mi.l}">${MS_ROMAN[r.mi.l]}</b></div>`).join('') : '<div class="ms-empty">試合に出ると、付けていたパーツが育つ</div>')
+  }
   function renderGrow() {
-    renderShop()
+    renderShop(); renderMastery()
     const l = myLv()
     $('grLv').textContent = l
     $('grXp').style.width = Math.round(fracOf(prof.xp) * 100) + '%'
@@ -621,7 +650,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     const i = pick[sl.key], p = sl.parts[i], us = usable(sl)
     const locked = sl.parts.length - us.length
     const art = partArt(sl.key, i).replace('<svg viewBox="0 0 80 40"><path d="M40 6l7', '<svg viewBox="0 0 80 40"><path d="M40 6l7')
-    return `${art}<div class="slot-txt"><b>${p.n}</b><small>${p.d}</small></div><i class="slot-no">${us.indexOf(i) + 1}/${us.length}</i>${locked ? `<i class="slot-lk">${LOCK_SVG}${locked}</i>` : ''}`
+    const mi = msInfo(sl.key, i)
+    return `${art}${mi.l ? `<i class="slot-ms l${mi.l}">${MS_ROMAN[mi.l]}</i>` : ''}<div class="slot-txt"><b>${p.n}</b><small>${mi.mei ? `「${mi.mei}」` : p.d}</small></div><i class="slot-no">${us.indexOf(i) + 1}/${us.length}</i>${locked ? `<i class="slot-lk">${LOCK_SVG}${locked}</i>` : ''}`
   }
   let lastSlot = 'top'
   function fitSlotNames() {
@@ -631,25 +661,51 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       while (b.scrollWidth > b.clientWidth + 1 && fs > 8) { fs -= 0.5; b.style.fontSize = fs + 'px'; if (fs < 12) b.style.letterSpacing = '-.04em' }
     })
   }
+  function msBar(mi) { return mi.l >= 5 ? 100 : mi.l === 0 ? 0 : Math.round((mi.p - mi.prev) / (mi.next - mi.prev) * 100) }
+  let meiEdit = ''
+  function msDetail(key, i) {
+    if (!MS_KEYS.includes(key)) return ''
+    const mi = msInfo(key, i)
+    let h = `<div class="ms-det"><span class="ms-h">熟練度</span>${mi.l ? `<b class="ms-l l${mi.l}">${MS_ROMAN[mi.l]}</b>` : '<span class="ms-none">まだ使っていない</span>'}<i class="ms-bar"><u style="width:${msBar(mi)}%"></u></i>${mi.l && mi.l < 5 ? `<small>あと ${mi.next - mi.p}</small>` : mi.l >= 5 ? '<small>最大</small>' : ''}</div>`
+    if (mi.l >= 5) {
+      if (meiEdit === key + ':' + i) h += `<div class="ms-mei-row"><input id="meiIn" maxlength="6" placeholder="銘（6字まで）" value="${mi.mei}"><button class="btn-sub" id="meiOk">刻む</button><span id="meiMsg"></span></div>`
+      else h += `<div class="ms-mei-row">${mi.mei ? `<span class="ms-mei-v">銘「${mi.mei}」</span>` : ''}<button class="btn-sub" id="meiGo">${mi.mei ? '銘を変える' : '銘を刻む'}</button></div>`
+    }
+    return h
+  }
+  function msBind() {
+    const go = $('meiGo'); if (go) go.onclick = () => { Snd.play('ui', { vol: 0.4 }); meiEdit = lastSlot + ':' + pick[lastSlot]; renderDetail(); const i = $('meiIn'); if (i) i.focus() }
+    const ok = $('meiOk'); if (!ok) return
+    const save = () => {
+      const v = $('meiIn').value.replace(/[\u0000-\u001f<>&"']/g, '').trim().slice(0, 6), key = lastSlot, e = msEntry(key, pick[key])
+      if (v && window.NG && NG.bad(v)) { $('meiMsg').textContent = '使えない言葉'; return }
+      if (!e || msInfo(key, pick[key]).l < 5) return
+      if (v) e.n = v; else delete e.n
+      saveProf(); Snd.play('spring', { vol: 0.5, rate: 1.2 }); meiEdit = ''; buildSlots(); renderHeader()
+    }
+    ok.onclick = save; $('meiIn').onkeydown = e => { if (e.key === 'Enter') save() }
+  }
   function renderDetail() {
     requestAnimationFrame(fitSlotNames)
     const sl = slotOf(lastSlot), p = sl.parts[pick[lastSlot]]
     const ev = sl.key === 'sp' ? EVO[pick.sp] : null
-    $('detail').innerHTML = `<b>${sl.name}　${sl.key === 'sp' && RUBY[pick.sp] ? rubyHtml(p.n, RUBY[pick.sp]) : p.n}</b>${p.f}${p.x ? `<em>${p.x}</em>` : ''}${ev ? `<em class="evo">極大技（長押し・ゲージ満タンで撃てる）<br>${rubyHtml(ev.n, ev.r)}<br>${ev.f}</em>` : ''}`
+    $('detail').innerHTML = `<b>${sl.name}　${sl.key === 'sp' && RUBY[pick.sp] ? rubyHtml(p.n, RUBY[pick.sp]) : p.n}</b>${p.f}${p.x ? `<em>${p.x}</em>` : ''}${ev ? `<em class="evo">極大技（長押し・ゲージ満タンで撃てる）<br>${rubyHtml(ev.n, ev.r)}<br>${ev.f}</em>` : ''}${msDetail(lastSlot, pick[lastSlot])}`
+    msBind()
     const bb = $('detail').querySelector('b'); if (bb) { bb.style.whiteSpace = 'nowrap'; bb.style.fontSize = ''; let fs = parseFloat(getComputedStyle(bb).fontSize); while (bb.scrollWidth > bb.clientWidth + 1 && fs > 9) { fs -= 0.5; bb.style.fontSize = fs + 'px' } }
   }
+  function msSlot(d, sl) { const b = d.querySelector('.slot-body'); b.innerHTML = slotBody(sl); b.dataset.ms = msInfo(sl.key, pick[sl.key]).l }
   function buildSlots() {
     const box = $('slots'); box.innerHTML = ''
     SLOTS.forEach(sl => {
       const d = document.createElement('div'); d.className = 'slot' + (sl.key === 'sp' ? ' sp' : '')
       d.innerHTML = `<div class="slot-name">${sl.name}</div><button class="arw" data-d="-1" aria-label="前">${ARROW_L}</button><div class="slot-body">${slotBody(sl)}</div><button class="arw" data-d="1" aria-label="次">${ARROW_R}</button>`
-      d.dataset.slot = sl.key
+      d.dataset.slot = sl.key; d.querySelector('.slot-body').dataset.ms = msInfo(sl.key, pick[sl.key]).l
       // 2026-11-25 本人「左右のボタンが反応が悪い」: click を待たず押した瞬間に切り替え、段は作り直さず中身だけ書き換える。
       // Unity への送信（コマの作り直し）は連打をまとめて1回
       const step = dd => {
         const us = usable(sl); if (us.length < 2) return
         pick[sl.key] = us[(us.indexOf(pick[sl.key]) + dd + us.length) % us.length]
-        lastSlot = sl.key; d.querySelector('.slot-body').innerHTML = slotBody(sl); renderStats(); renderDetail(); sendLoadoutSoon()
+        lastSlot = sl.key; msSlot(d, sl);  renderStats(); renderDetail(); sendLoadoutSoon()
       }
       d.querySelectorAll('.arw').forEach(b => {
         b.onpointerdown = e => { if (e.button > 0) return; e.preventDefault(); step(+b.dataset.d); Snd.play('ui', { vol: 0.4 }) }
@@ -687,11 +743,15 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   // マウスで視点: 試合中は画面にマウスを固定して、動いた量を Unity へ送る。Esc で解除、画面を押すと戻る
   function lockMouse() { if (!isTouch && canvas.requestPointerLock && document.pointerLockElement !== canvas) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}) } catch (e) {} } }
   let lookX = 0, lookY = 0
+  // カメラ感度（設定のスライダー 0.5〜2.0・初期 1.0・保存 koma-sens）。マウスの視点とスマホの外なぞりの両方に掛ける
+  let camSens = Math.max(0.5, Math.min(2, parseFloat(store.get('koma-sens', '1')) || 1))
+  KB.sens = () => camSens
   document.addEventListener('pointerlockchange', () => send('mlock|' + (document.pointerLockElement === canvas ? 1 : 0)))
-  document.addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { lookX += e.movementX; lookY += e.movementY } })
+  document.addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { lookX += e.movementX * camSens; lookY += e.movementY * camSens } })
   canvas.addEventListener('mousedown', () => { if (KB.screen === 'hud') lockMouse() })
   ;(function lookLoop() { if (lookX || lookY) { send(`look|${lookX},${lookY}`); lookX = lookY = 0 } requestAnimationFrame(lookLoop) })()
   let matchCpu = 2
+  let msUsed = null   // いまの試合で付けていたパーツ（熟練度はこれに入る）
   function startMatch() {
     if (document.activeElement) document.activeElement.blur()
     canvas.focus()
@@ -712,6 +772,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     } else if (ladderSent) { send('cpuclear'); send('stage|-1'); ladderSent = false }
     KB.match = curMatch; matchCpu = cpuN
     { const m = k => 1 + UPG_STEP * upgLv(k); send(`pmod|${m('atk').toFixed(3)},${m('def').toFixed(3)},${m('stam').toFixed(3)},${!practice && prof.dmg ? DMG_DUR : 1}`) }
+    msUsed = practice ? null : MS_KEYS.map(k => [k, pick[k]])
+    send(`gmod|${(practice ? 1 : msGauge(pick)).toFixed(3)}`)
     send(`start|${pick.top},${pick.core},${pick.leg},${cpuN},${practice ? pracSp : pick.sp},${pick.dir},${pick.pas - 1}`)
     lockMouse()
   }
@@ -831,7 +893,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         el = tagEls[k.i] = document.createElement('div')
         el.className = 'tag' + (k.i === 0 ? ' me' : '') + (k.i === 1 && curMatch && curMatch.boss ? ' boss' : '')
         el.style.setProperty('--c', COLORS[k.i])
-        { const sp = document.createElement('span'); sp.textContent = k.i === 0 ? myName() : practice ? 'ダミー' : NAMES[k.i]; el.appendChild(sp) }
+        { const sp = document.createElement('span'); sp.textContent = k.i === 0 ? myName() : practice ? 'ダミー' : NAMES[k.i]; el.appendChild(sp)
+          if (k.i === 0 && !practice && msNames()[0]) { const mi = document.createElement('small'); mi.className = 'mei'; mi.textContent = '「' + msNames()[0] + '」'; el.appendChild(mi) } }
         { const pb = document.createElement('div'); pb.className = 'pb'; pb.innerHTML = '<i title="刃"></i><i title="円盤"></i><i title="軸"></i>'; el.appendChild(pb) }
         $('tags').appendChild(el)
       }
@@ -959,6 +1022,19 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       } else ldrMsg = `<b>${T.n}級　${cm.step + 1}/3</b>${cm.boss ? `ボス ${T.boss.n}` : `${cm.step + 1}戦目`}からやり直し`
     }
     prof.xp += gain
+    // 熟練度: この試合で付けていたパーツに秒・勝ち・倒した数を足す。段が上がった物は結果に出す
+    const msUp = []
+    if (msUsed) {
+      prof.ms = prof.ms || {}
+      for (const [k, i] of msUsed) {
+        if (k === 'pas' && !i) continue   // 「なし」は育たない
+        const id = k + ':' + i, e = prof.ms[id] || (prof.ms[id] = { t: 0, w: 0, k: 0 }), p0 = msPt(e), l0 = msLv(p0)
+        e.t += Math.max(0, Math.min(600, Math.floor(m.time) || 0)); if (m.win) e.w++; e.k += Math.max(0, Math.min(20, m.kos | 0))
+        const p1 = msPt(e), l1 = msLv(p1)
+        msUp.push({ k, i, p0, p1, l0, l1 })
+      }
+      msUsed = null
+    }
     // コイン: 勝つと多い・相手が多いほど・自分で倒した数・勝ち抜き戦は5割増し・階級突破のボーナス
     let coin = (m.win ? 40 + 20 * matchCpu : 15 + 5 * matchCpu) + 10 * (m.kos | 0)
     if (cm) coin = Math.round(coin * 1.5) + (m.win && cm.step >= 2 ? 100 + 50 * cm.t : 0)
@@ -971,6 +1047,10 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     for (const a of newAch) prof.ach[a.id] = Date.now()
     if (newAch.length && !prof.title) prof.title = newAch[0].t
     saveProf()
+    { const ups = msUp.filter(u => u.l1 > u.l0 && u.l0 >= 1), box = $('rsMs')
+      box.hidden = !ups.length
+      box.innerHTML = ups.map(u => { const pa = slotOf(u.k).parts[u.i], f = u.l1 >= 5 ? 100 : Math.round((u.p1 - MS_T[u.l1 - 1]) / (MS_T[u.l1] - MS_T[u.l1 - 1]) * 100)
+        return `<div class="ms-row"><span class="ms-n"><small>熟練</small>${pa.n}</span><i class="ms-bar"><u style="width:${f}%"></u></i><b class="ms-l l${u.l1}">${MS_ROMAN[u.l0]} → ${MS_ROMAN[u.l1]}</b></div>${u.l1 >= 5 ? '<div class="ms-mei">最大。装備ページで銘を刻める</div>' : ''}` }).join('') }
     $('rsLdr').hidden = !ldrMsg; $('rsLdr').innerHTML = ldrMsg
     $('rsAch').hidden = !newAch.length
     $('rsAch').innerHTML = newAch.length ? `<b>挑戦達成</b>${newAch.map(a => `称号「${a.t}」　${a.d}`).join('<br>')}` : ''
@@ -982,7 +1062,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       for (let l = lv0 + 1; l <= lv1; l++) for (const u of UNLOCKS[l]) names.push(unlockName(u))
       up.innerHTML = lv1 > lv0 ? `<b>LEVEL UP　Lv${lv0} → Lv${lv1}</b>解放: ${names.join('、')}` : ''
       up.hidden = lv1 <= lv0; up.classList.add('wait') }
-    $('rsLv').textContent = lv0; $('rsName').textContent = myName()
+    $('rsLv').textContent = lv0; $('rsName').textContent = myName() + (msNames()[0] ? `　「${msNames()[0]}」` : '')
     $('rsGain').textContent = `+${gain} EXP　+${m.coin} コイン`
     $('rsDmg').hidden = m.win && !wasDmg
     $('rsDmg').innerHTML = `<span>${m.win ? 'パーツが傷んだまま' : 'パーツが傷んだ'}　次の試合は耐久7割から</span><button id="rsFix" class="btn-sub">修理 ${REPAIR}</button>`
@@ -1056,6 +1136,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     crumble: [S('75-cc0-breaking-falling-hit-sfx_sfx_breaking_and_falling_bfh1_rock_breaking_01'), S('75-cc0-breaking-falling-hit-sfx_sfx_breaking_and_falling_bfh1_rock_falling_01')],
   })
   let muted = store.get('koma-mute', '0') === '1'
+  function setSens(v) { camSens = Math.max(0.5, Math.min(2, Math.round(v * 10) / 10)); store.set('koma-sens', String(camSens)); $('sensV').textContent = camSens.toFixed(1) + '倍'; $('sensIn').value = camSens }
+  $('sensIn').oninput = e => setSens(+e.target.value)
+  setSens(camSens)
   function applyMute() { Snd.setMute(muted); $('muteX').hidden = !muted; $('muteWave').style.display = muted ? 'none' : ''; $('btnSound').textContent = muted ? 'オフ' : 'オン' }
   applyMute()
   $('btnMute').onclick = () => { muted = !muted; Snd.init(); applyMute(); store.set('koma-mute', muted ? '1' : '0') }
@@ -1165,7 +1248,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   // 視点: スティックの外をなぞる
   const zc = $('camZone')
   zc.addEventListener('pointerdown', e => { e.preventDefault(); Snd.init(); hintSeen(); cid = e.pointerId; cx = e.clientX; cy = e.clientY; try { zc.setPointerCapture(e.pointerId) } catch (err) {} })
-  zc.addEventListener('pointermove', e => { if (e.pointerId !== cid) return; send(`tlook|${(e.clientX - cx).toFixed(1)},${(e.clientY - cy).toFixed(1)}`); cx = e.clientX; cy = e.clientY })
+  zc.addEventListener('pointermove', e => { if (e.pointerId !== cid) return; send(`tlook|${((e.clientX - cx) * camSens).toFixed(1)},${((e.clientY - cy) * camSens).toFixed(1)}`); cx = e.clientX; cy = e.clientY })
   const endCam = e => { if (e.pointerId === cid) cid = null }
   zc.addEventListener('pointerup', endCam); zc.addEventListener('pointercancel', endCam)
   { const bb = $('tBrace'); let bid = null
