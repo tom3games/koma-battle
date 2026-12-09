@@ -21,3 +21,12 @@ art/icons/*.png
 art/icons/.codex_imagegen/
 art/icons/*.json
 art/icons/*.log
+art/face/*.png
+art/face/pieces/
+art/face/*.log
+art/face/done.txt
+art/face/*.meta.json
+art/face/.codex_imagegen/
+art/face/*.swift
+art/face/*.bak
+unity/*.blob

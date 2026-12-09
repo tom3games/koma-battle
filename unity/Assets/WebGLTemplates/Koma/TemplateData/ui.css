@@ -608,7 +608,7 @@ body.bzevo #bzGlow{box-shadow:inset 0 0 110px 26px rgba(60,0,70,.9),inset 0 0 60
 
 /* コイン・強化・修理・アイコン（2026-12-09） */
 .pl-ava{width:48px;height:48px;flex:0 0 48px;padding:0;border:0;overflow:hidden;clip-path:var(--cut);background:#1b1f2b}
-.pl-ava img,.pl-ava svg,.fc-big svg,.fc-big img,.ic-th svg,.ic-th img,.fc-opts svg,.fc-opts img{display:block;width:100%;height:100%;object-fit:cover}
+.pl-ava img,.pl-ava svg,.fc-big svg,.fc-big img,.ic-th svg,.ic-th img,.fc-opts svg,.fc-opts img,.pl-ava .fa,.fc-big .fa,.ic-th .fa,.fc-opts .fa{display:block;width:100%;height:100%;object-fit:cover}
 .pl-coin{display:flex;align-items:center;gap:4px;margin-left:4px;font-weight:900;font-size:15px;white-space:nowrap}
 .pl-coin svg,.sh-coin svg{width:18px;height:18px;flex:0 0 18px}
 .card.fix{display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:13px;font-weight:800;border-top-color:#c8432f;background:rgba(80,14,10,.82)}
@@ -663,6 +663,10 @@ body.bzevo #bzGlow{box-shadow:inset 0 0 110px 26px rgba(60,0,70,.9),inset 0 0 60
 /* 顔づくり（2026-12-09 v=61） */
 .ic-edit{display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 16px 4px 4px}
 .ic-th{display:block;width:44px;height:44px;flex:0 0 44px;clip-path:var(--cut);overflow:hidden;background:#1b1f2b}
+.fa{position:relative;display:block;width:100%;aspect-ratio:1;overflow:hidden;background:#1c2540;background:radial-gradient(120% 90% at 50% 28%,color-mix(in srgb,var(--hc,#3a3a48) 38%,#1c2540),#0e1119 78%)}
+.fa::before{content:'';position:absolute;left:4%;right:4%;top:86%;height:40%;border-radius:46% 46% 0 0;background:linear-gradient(#2e3b63,#171d33);border-top:3px solid #0a0c12;box-shadow:inset 0 3px 0 #5a6a9a;box-shadow:inset 0 3px 0 color-mix(in srgb,var(--hc,#888) 55%,#2e3b63)}
+.fa i{position:absolute;display:block;background-size:100% 100%;background-repeat:no-repeat}
+.fa i.k{background-blend-mode:multiply;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
 .face-card{position:absolute;left:calc(clamp(14px,3vw,40px) + var(--sl));right:clamp(14px,3vw,40px);top:0;bottom:0;max-width:760px;display:grid;grid-template-columns:min(190px,32vw) 1fr;gap:16px;padding:14px 16px;background:var(--dim);clip-path:var(--cut);border-top:1px solid rgba(255,255,255,.18);overflow:hidden}
 .fc-prev{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-height:0}
 .fc-big{display:block;width:100%;aspect-ratio:1;max-height:42vh;clip-path:var(--cut);overflow:hidden;background:#1b1f2b}

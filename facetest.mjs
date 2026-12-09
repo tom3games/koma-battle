@@ -9,19 +9,31 @@ for (const [nm, w, h, mobile] of SIZES) {
   await p.reload(); await p.waitForFunction(() => window.__kbReady === true, null, { timeout: 180000 })
   await p.click('#btnPlay'); await wait(600)
   if (nm === 'pc') {
-    // 全パーツ×いくつかの土台＋ランダム400通りで、絵が 0〜100 の枠から出ないか
-    const r = await p.evaluate(() => {
-      const C = Face.COUNTS, bad = [], host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;width:100px;height:100px;opacity:0'; document.body.appendChild(host)
-      const chk = f => { host.innerHTML = Face.svg(f, 'face'); const s = host.firstChild; let o = null; s.querySelectorAll('g,path,circle,ellipse,rect').forEach(e => { if (e === s.firstChild) return; try { const bb = e.getBBox(); if (bb.x < -0.5 || bb.y < -0.5 || bb.x + bb.width > 100.5 || bb.y + bb.height > 100.5) o = o || JSON.stringify(f) + ' ' + e.tagName } catch (x) {} }); if (o) bad.push(o) }
+    // 全パーツ×いくつかの土台＋ランダム400通りで、各パーツの枠が顔の枠 0〜100% の中・画像が全部読める・同じ高さの枠
+    const r = await p.evaluate(async () => {
+      const C = Face.COUNTS, bad = [], urls = new Set(), host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:200px;opacity:0'; document.body.appendChild(host)
+      const chk = f => {
+        host.innerHTML = Face.html(f, 'face'); const root = host.firstChild, R = root.getBoundingClientRect(); let o = null
+        if (root.children.length < 6) o = 'layers ' + root.children.length
+        root.querySelectorAll('i').forEach(e => {
+          const m = /url\(([^)]+)\)/.exec(e.getAttribute('style')); if (m) urls.add(m[1])
+          const b = e.getBoundingClientRect()
+          if (b.left < R.left - 0.6 || b.top < R.top - 0.6 || b.right > R.right + 0.6 || b.bottom > R.bottom + 0.6 || b.width < 2 || b.height < 2) o = o || JSON.stringify(f) + ' ' + Math.round(b.left - R.left) + ',' + Math.round(b.top - R.top) + ',' + Math.round(b.width) + ',' + Math.round(b.height)
+        })
+        if (o) bad.push(o)
+      }
       let n = 0
-      for (const k in C) for (let i = 0; i < C[k]; i++) for (const bs of [Face.DEFAULT, { s: 3, e: 4, b: 6, m: 2, d: 6, h: 3, a: 2, sk: 5, hc: 5 }, { s: 4, e: 7, b: 2, m: 4, d: 5, h: 5, a: 5, sk: 0, hc: 7 }]) { chk(Object.assign({}, bs, { [k]: i })); n++ }
+      for (const k in C) for (let i = 0; i < C[k]; i++) for (const bs of [Face.DEFAULT, { v: 2, s: 3, e: 4, b: 6, m: 2, d: 6, h: 3, a: 2, sk: 5, hc: 5 }, { v: 2, s: 4, e: 7, b: 2, m: 4, d: 5, h: 5, a: 5, sk: 0, hc: 7 }]) { chk(Object.assign({}, bs, { [k]: i })); n++ }
       for (let i = 0; i < 400; i++) { chk(Face.random()); n++ }
-      // norm の境界（壊れた保存値）
-      const nb = Face.norm({ s: 99, e: -3, b: 'x', m: null, h: 1.7 })
-      return { n, bad: bad.slice(0, 5), nb }
+      // 画像が全部読める
+      const miss = []
+      await Promise.all([...urls].map(u => new Promise(res => { const im = new Image(); im.onload = () => { if (!im.naturalWidth) miss.push(u); res() }; im.onerror = () => { miss.push(u); res() }; im.src = u })))
+      // 壊れた保存値・古い（v 無し）保存は既定の顔
+      const nb = Face.norm({ v: 2, s: 99, e: -3, b: 'x', m: null, h: 1.7 }), old = Face.norm({ s: 3, e: 4 })
+      return { n, bad: bad.slice(0, 5), nb, miss: miss.slice(0, 5), urls: urls.size, old: old.v === 2 && old.s === Face.DEFAULT.s && old.e === Face.DEFAULT.e }
     })
-    console.log('組み合わせ', r.n, 'はみ出し', r.bad.length, JSON.stringify(r.bad), '壊れた値', JSON.stringify(r.nb))
-    if (r.bad.length) fail++
+    console.log('組み合わせ', r.n, 'はみ出し', r.bad.length, JSON.stringify(r.bad), '画像', r.urls, '読めない', r.miss.length, JSON.stringify(r.miss), '壊れた値', JSON.stringify(r.nb), '古い保存→既定', r.old)
+    if (r.bad.length || r.miss.length || !r.old) fail++
   }
   const over = () => p.evaluate(() => {
     const bad = []
@@ -48,8 +60,8 @@ for (const [nm, w, h, mobile] of SIZES) {
   // 選ぶ→ヘッダに出る・保存される・ランダム・おまかせに戻す
   await p.click('#fcTabs button[data-k="d"]'); await p.click('#fcOpts button:nth-child(6)'); await wait(100)
   await p.click('#fcRand'); await wait(100)
-  const st = await p.evaluate(() => ({ prof: JSON.parse(localStorage.getItem('koma-prof')), hdr: document.querySelector('#plAva svg') ? 1 : 0 }))
-  console.log(nm, 'fo', st.prof.fo, JSON.stringify(st.prof.face), 'ヘッダsvg', st.hdr); if (!st.prof.fo || !st.hdr) fail++
+  const st = await p.evaluate(() => ({ prof: JSON.parse(localStorage.getItem('koma-prof')), hdr: document.querySelector('#plAva .fa') ? 1 : 0 }))
+  console.log(nm, 'fo', st.prof.fo, JSON.stringify(st.prof.face), 'ヘッダ顔', st.hdr); if (!st.prof.fo || !st.hdr) fail++
   await p.screenshot({ path: `shots/face_${nm}_rand.png` })
   // 一覧が指でスクロールできる（タッチ端末）
   if (mobile) {

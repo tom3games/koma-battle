@@ -223,7 +223,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const upgCost = lv => 80 + 60 * lv
   const upgLv = k => Math.min(UPG_MAX, (prof.up && prof.up[k]) | 0)
   const ICONS = 8
-  const avaHTML = () => prof.fo ? Face.svg(prof.face, 'face') : `<img src="${iconSrc(prof.icon)}" alt="">`
+  const avaHTML = () => prof.fo ? Face.html(prof.face, 'face') : `<img src="${iconSrc(prof.icon)}" alt="">`
   const iconSrc = i => `TemplateData/icons/i${Math.max(0, Math.min(ICONS - 1, i | 0))}.webp`
   let mode = store.get('koma-mode', 'ladder') === 'free' ? 'free' : 'ladder'
   let ladSel = -1   // 勝ち抜き戦で選んでいる階級（-1 = いま挑戦中の階級）
@@ -580,7 +580,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     $('fcTabs').innerHTML = FTABS.map(([k, n]) => `<button role="tab" aria-selected="${k === fTab}" class="${k === fTab ? 'on' : ''}" data-k="${k}">${n}</button>`).join('')
     $('fcTabs').querySelectorAll('button').forEach(b => b.onclick = () => { fTab = b.dataset.k; Snd.play('ui', { vol: 0.3 }); box.scrollTop = 0; renderFace() })
     if (fTab === 'pre') box.innerHTML = Array.from({ length: ICONS }, (_, i) => `<button class="${!prof.fo && (prof.icon | 0) === i ? 'on' : ''}" data-i="${i}" aria-label="おまかせ${i + 1}"><img src="${iconSrc(i)}" alt=""></button>`).join('')
-    else box.innerHTML = Array.from({ length: Face.COUNTS[fTab] }, (_, i) => `<button class="${prof.fo && nf[fTab] === i ? 'on' : ''}" data-i="${i}" aria-label="${FTABS.find(t => t[0] === fTab)[1]}${i + 1}">${Face.svg(Object.assign({}, nf, { [fTab]: i }), 'face')}</button>`).join('')
+    else box.innerHTML = Array.from({ length: Face.COUNTS[fTab] }, (_, i) => `<button class="${prof.fo && nf[fTab] === i ? 'on' : ''}" data-i="${i}" aria-label="${FTABS.find(t => t[0] === fTab)[1]}${i + 1}">${Face.html(Object.assign({}, nf, { [fTab]: i }), 'face')}</button>`).join('')
     box.querySelectorAll('button').forEach(b => b.onclick = () => {
       const i = +b.dataset.i
       if (fTab === 'pre') { prof.icon = i; prof.fo = false } else { prof.face = Object.assign(Face.norm(prof.face), { [fTab]: i }); prof.fo = true }
