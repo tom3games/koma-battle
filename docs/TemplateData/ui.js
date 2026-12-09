@@ -63,9 +63,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const COLORS = ['#c8432f', '#3d6aa8', '#5f8a4e', '#b8902e']
   const PAS_RGB = ['255,40,30', '255,220,110', '100,255,150', '180,90,255', '255,255,255', '255,130,30', '100,150,255', '100,230,255', '255,210,64', '255,102,140', '255,153,38', '191,204,230', '153,38,51', '128,217,255']
   const PAS_HEX = ['#ff2a22', '#ffdc6e', '#64ff96', '#b45aff', '#ffffff', '#ff821e', '#6496ff', '#64e6ff', '#ffd240', '#ff668c', '#ff9926', '#bfcce6', '#992633', '#80d9ff']
-  // 必殺ごとに要るゲージ（0〜100）。強い技ほど多い。Unity の SpNeed と同じ並び
-  const SP_NEED = [90, 100, 70, 80, 85, 70, 100, 80, 75, 90, 85]
-  // 極大技（ゲージ5本・長押し）。n = 漢字の名前、r = ルビ（読み）。元の効果を全部残して、範囲・時間・威力を上げ、技ごとの追加効果がつく
+  // 2026-12-09 ゲージは3本のストック式。必殺は1本・3本で極大（長押し・3本全部使う）
+  // 極大技（ゲージ3本・長押し）。n = 漢字の名前、r = ルビ（読み）。元の効果を全部残して、範囲・時間・威力を上げ、技ごとの追加効果がつく
   const EVO_MIN_SEC = 55   // 画面には出さない。最短秒数の正本は Unity の KomaEvo.cs EvoMinSec
   const EVO = [
     { n: '滅星墜獄', r: 'アポカリプス・メテオ', f: '着地点に岩が突き上がり、相手が大きく飛ぶ。' },
@@ -529,7 +528,19 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     const l = myLv()
     if (l >= MAXLV) $('homeNext').innerHTML = `<h3>${tl('育成', 'Upgrade')}</h3>${tl('すべて解放済み。', 'Everything is unlocked.')}`
     else $('homeNext').innerHTML = `<h3>${tl('次の解放', 'Next Unlock')}</h3><b>Lv${l + 1}</b>　${UNLOCKS[l + 1].map(unlockName).join(SEP())}<br>${tl(`あと ${LV_XP[l] - prof.xp} EXP（勝つと多くもらえる）`, `${LV_XP[l] - prof.xp} EXP to go (more for a win)`)}`
+    requestAnimationFrame(fitHome)
   }
+  // 2026-12-09 低い縦画面（360x640）で「次の解放」が出撃の帯に潜っていた: 入りきらない時は下の欄から隠す
+  function fitHome() {
+    const go = document.querySelector('.home-go'); if (!go || !$('pgHome').classList.contains('on')) return
+    const fix = $('homeFix'), nx = $('homeNext')
+    nx.style.display = ''; fix.style.display = ''
+    const g = go.getBoundingClientRect(), nv = $('nav'), navTop = (() => { const t = nv ? nv.getBoundingClientRect().top : innerHeight; return t > innerHeight * 0.5 ? t - 4 : innerHeight })()   // PC はタブが上や横にある
+    const hits = el => { const r = el.getBoundingClientRect(); return (r.bottom > g.top - 6 && r.right > g.left && r.left < g.right) || r.bottom > navTop }   // 出撃の帯と横に重なる（縦画面）か、下のタブにかかる（横画面）
+    if (hits(nx)) nx.style.display = 'none'   // 修理の欄より先に「次の解放」を隠す
+    if (!fix.hidden && hits(fix)) fix.style.display = 'none'
+  }
+  addEventListener('resize', () => requestAnimationFrame(fitHome))
   const shortName = ([k, i]) => k === 'dir' ? tl('左回転', 'Left Spin') : k === 'pas' ? tl(`パッシブ ${slotOf(k).parts[i].n}`, `Passive: ${slotOf(k).parts[i].n}`) : k === 'sp' ? tl(`必殺 ${slotOf(k).parts[i].n}`, `Special: ${slotOf(k).parts[i].n}`) : slotOf(k).parts[i].n
   function repair() {
     if (!prof.dmg || (prof.coin | 0) < REPAIR) return false
@@ -714,7 +725,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     requestAnimationFrame(() => { fitSlotNames(); fitDetail() })
     const sl = slotOf(lastSlot), p = sl.parts[pick[lastSlot]]
     const ev = sl.key === 'sp' ? EVO[pick.sp] : null
-    $('detail').innerHTML = `<b>${sl.name}${tl('　', '  ')}${sl.key === 'sp' && RUBY[pick.sp] ? rubyHtml(p.n, RUBY[pick.sp]) : p.n}</b>${p.f}${p.x ? `<em>${p.x}</em>` : ''}${ev ? `<em class="evo">${tl('極大技（長押し・ゲージ満タンで撃てる）', 'Ultimate (hold; needs a full gauge)')}<br>${rubyHtml(ev.n, ev.r)}<br>${ev.f}</em>` : ''}${msDetail(lastSlot, pick[lastSlot])}`
+    $('detail').innerHTML = `<b>${sl.name}${tl('　', '  ')}${sl.key === 'sp' && RUBY[pick.sp] ? rubyHtml(p.n, RUBY[pick.sp]) : p.n}</b>${p.f}${p.x ? `<em>${p.x}</em>` : ''}${ev ? `<em class="evo">${tl('極大技（長押し・ゲージ3本で撃てる・3本使う）', 'Ultimate (hold; needs all 3 bars, uses all 3)')}<br>${rubyHtml(ev.n, ev.r)}<br>${ev.f}</em>` : ''}${msDetail(lastSlot, pick[lastSlot])}`
     msBind()
     const bb = $('detail').querySelector('b'); if (bb) { bb.style.whiteSpace = 'nowrap'; bb.style.fontSize = ''; let fs = parseFloat(getComputedStyle(bb).fontSize); while (bb.scrollWidth > bb.clientWidth + 1 && fs > 9) { fs -= 0.5; bb.style.fontSize = fs + 'px' } }
   }
@@ -902,7 +913,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       const nd = me.nd || 1, ready = me.g >= nd - 1e-6, evoR = me.ev === 1 && me.a === 1
       document.body.classList.toggle('bz', me.bz === 1 || me.bz === 2); document.body.classList.toggle('bzevo', me.bz === 2)
       $('spChip').classList.toggle('evo', evoR); $('tSpBtn').classList.toggle('evo', evoR); $('spChip').style.setProperty('--ec', me.ec || 0); $('spChip').style.setProperty('--eg', Math.min(1, me.eg || 0)); $('tSpBtn').style.setProperty('--eg', Math.min(1, me.eg || 0))
-      { const bars = Math.floor(me.g * 5 + 1e-6); if ($('tNd').dataset.b !== String(bars)) { $('tNd').dataset.b = bars; $('tNd').textContent = bars } }
+      { const bars = Math.min(3, Math.floor(me.g * 3 + 1e-6)); if ($('tNd').dataset.b !== String(bars)) { $('tNd').dataset.b = bars; $('tNd').textContent = bars } }
       const full = ready && me.a === 1 && me.ok === 1
       $('spChip').classList.toggle('wait', ready && me.a === 1 && me.ok === 0); $('tSpBtn').classList.toggle('wait', ready && me.a === 1 && me.ok === 0)
       { const nn = Math.round(nd * 100); if ($('spChip').dataset.nd !== String(nn)) { $('spChip').dataset.nd = nn; $('spChip').style.setProperty('--nd', nn + '%') } }
@@ -910,7 +921,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       $('spChip').classList.toggle('full', full); $('spFill').style.width = Math.min(100, me.g * 100).toFixed(0) + '%'
       $('tBrace').classList.toggle('on', me.br === 1)
       $('tSpBtn').classList.toggle('full', full)
-      $('tSpBtn').style.setProperty('--g', (Math.min(1, me.g / nd) * 100).toFixed(0) + '%')
+      { const s = me.g * 3, cur = s >= 3 - 1e-6 ? 1 : s - Math.floor(s + 1e-6); $('tSpBtn').style.setProperty('--g', (Math.max(0, cur) * 100).toFixed(0) + '%') }   // 今たまっている1本の進み
       $('flickArrow').classList.toggle('cd', me.cd > 0)
       KB.me = me
     }
@@ -1290,7 +1301,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     const bend = e => { if (e.pointerId !== bid) return; bid = null; send('brace|0') }
     bb.addEventListener('pointerup', bend); bb.addEventListener('pointercancel', bend) }
   const spb = $('tSpBtn')
-  // 5本たまっている時は長押し（0.5秒）で極大技、短く離すと今の必殺。5本でなければ今まで通りすぐ撃つ
+  // 3本たまっている時は長押し（0.5秒）で極大技、短く離すと今の必殺（1本）。3本でなければすぐ撃つ
   let spHold = null
   const fireSp = () => { if (lastFlick && performance.now() - lastFlick.t < 2500) send(`specialdir|${lastFlick.x.toFixed(3)},${lastFlick.y.toFixed(3)}`); else send('specialnear') }
   spb.addEventListener('pointerdown', e => {
@@ -1440,7 +1451,6 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       sl.name = en ? EN_SLOTS[i].name : JA.slots[i].name
       sl.parts.forEach((p, j) => { const e = en ? EN_SLOTS[i].parts[j] : null; p.n = e ? e[0] : JA.slots[i].parts[j].n; p.d = e ? e[1] : JA.slots[i].parts[j].d; p.f = e ? e[2] : JA.slots[i].parts[j].f })
     })
-    slotOf('sp').parts.forEach((p, i) => { p.x = tl(`必要ゲージ${SP_NEED[i]}%`, `Gauge needed ${SP_NEED[i]}%`) })
     SPECIALS.length = 0; slotOf('sp').parts.forEach(p => SPECIALS.push(p.n))
     for (const k in RUBY) delete RUBY[k]; if (!en) RUBY[10] = 'ベルセルク・ドライブ'
     EVO.forEach((e, i) => { e.n = en ? EN_EVO[i][0] : JA.evo[i].n; e.r = en ? '' : JA.evo[i].r; e.f = en ? EN_EVO[i][1] : JA.evo[i].f })

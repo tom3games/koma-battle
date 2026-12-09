@@ -304,11 +304,10 @@ public partial class KomaBoot : MonoBehaviour
                 }
                 break;
             case "evomax": EvoMaxRate = N(0); break;   // 検査用: 極大ゲージの上限（1秒あたり）
-            case "evocap": EvoCapV = Mathf.Max(50f, N(0)); break;   // 検査用: 極大ゲージの満タンの量
-            case "evogain": EvoGainMul = N(0); break;   // 検査用
+            case "gaugemul": GaugeMul = N(0); break;   // 検査用: ゲージのたまる速さ
             case "strainscale": StrainScale = N(0); if (nums.Length > 1) StrainCpuMul = N(1); break;   // 検査用: 軸の削れの倍率（全体, CPU）
             case "gaugerate": GaugeTime = N(0); GaugeDealt = N(1); GaugeTaken = N(2); break;   // 検査用
-            case "evog": evoTest = true; player.evoG = Mathf.Clamp(N(0), 0f, EvoCap); break;   // 検査用: 極大ゲージ
+            case "evog": evoTest = true; player.gauge = player.evoG = Mathf.Clamp(N(0), 0f, GaugeCap); break;   // 検査用: ゲージ（evoTest で時間の上限を外す）
             case "nospecial": noSpecialAuto = N(0) > 0; break;   // 検査用: 自動操作の自分は必殺を撃たない（貯まるだけ）
             case "special": touchSpecial = true; break;
             case "specialx": { var t = Nearest(player); if (phase == "fight" && player.alive) TryEvolved(player, t != null ? t.pos : player.pos + Vector3.forward); break; }   // 極大技（スマホ・検査用）
@@ -462,7 +461,7 @@ public partial class KomaBoot : MonoBehaviour
         if (phase == "fight" && player.alive)
         {
             sprint = false;
-            if (autoPlayer) Think(player, dt, out move, out dash, out special);
+            if (autoPlayer) { Think(player, dt, out move, out dash, out special); if (special && EvoReady(player)) { special = false; evoFire = true; } }   // 自動操作も3本なら極大
             else
             {
                 if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) move.y += 1;
@@ -523,7 +522,7 @@ public partial class KomaBoot : MonoBehaviour
             if (practice) PracticeThink(k, dt, out moves[i], out d2); else Think(k, dt, out moves[i], out d2, out s2);
             if (d2 && practice) TryDash(k, player.pos);
             else if (d2 && !(Arena.PitActive && CrossesPit(k.pos, AimFor(k)))) TryDash(k, k.chainFrom != null ? k.pos + (k.pos - k.chainFrom.pos) : AimFor(k));
-            if (s2) { if (EvoReady(k) && rng.NextDouble() < 0.7) TryEvolved(k, AimFor(k)); else TrySpecial(k, AimFor(k)); }
+            if (s2) { if (EvoReady(k)) TryEvolved(k, AimFor(k)); else TrySpecial(k, AimFor(k)); }
         }
 
         for (int mi = 0; mi < komas.Count; mi++) komas[mi].inputMv = phase == "fight" ? moves[mi] : Vector2.zero;
@@ -787,7 +786,9 @@ public partial class KomaBoot : MonoBehaviour
         }
         // 空中で相手の上近くなら急降下
         if (!k.grounded && k.airDashUsed < 1 && dist < 6f && k.pos.y > t.pos.y + 1f && k.vel.y < 3f) dash = true;
-        if (SpecialReady(k) && b.think <= 0 && CpuWantsSpecial(k, dist)) { special = true; }
+        // ストック式: 極大を狙う CPU（試合ごとに半分）は、回転が1割強に減るまでは3本たまるまで撃たない
+        bool saving = k.saveEvo && k.gauge < GaugeCap - 0.01f && k.SpinRatio > 0.12f;
+        if (SpecialReady(k) && b.think <= 0 && !saving && CpuWantsSpecial(k, dist)) { special = true; }
         // 縁の近くで当てられそうなら踏ん張る
         b.braceCd -= dt;
         if (k.grounded && b.braceCd <= 0 && k.braceT <= 0 && dist < 5f && new Vector2(k.pos.x, k.pos.z).magnitude > Arena.RNow - 6f && Vector3.Dot(new Vector3(t.vel.x, 0, t.vel.z), (k.pos - t.pos).normalized) > 5f) { k.braceT = 0.7f; b.braceCd = 2.5f; }
@@ -920,7 +921,8 @@ public partial class KomaBoot : MonoBehaviour
             return;
         }
         k.gauge = Mathf.Max(0f, k.gauge - NeedOf(k)); k.specials++;
-        if (!evoCasting) { EvoClearForNormal(k); k.evoG = Mathf.Max(0f, k.evoG - NeedOf(k)); }   // 撃つたびに極大ゲージも必要量だけ減る
+        if (!evoCasting) EvoClearForNormal(k);
+        k.evoG = k.gauge;
         if (k.sp >= 4) { SpecialNew(k, aim); return; }
         if (k.sp == 1)
         {

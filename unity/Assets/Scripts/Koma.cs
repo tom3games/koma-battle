@@ -75,7 +75,8 @@ public class Koma
     // 2026-11-28 パーツ破損: 刃（外周・横の体当たりで削れる）・円盤（中・上からで削れる）・軸（下・かち上げで削れる）。壊れ方は KomaParts.cs
     public float bzT, bzStagger, bzMax; public int bzKills; public Koma lastHitter;   // 狂戦化: 残り時間・ふらつき・倒した数
     public float strainSndT;
-    public float evoG;   // 極大技用のゲージ（その試合でためた総量。通常の必殺で使っても減らない）
+    public float evoG;   // 互換のため gauge と同じ値（2026-12-09 ストック式で極大用の別ゲージは無くなった）
+    public bool saveEvo; // CPU: この試合は極大を狙って3本ためる
     public int tclass;   // 型の分類（0 なし・1 速度・2 攻撃・3 重量）。型のバランス調整用
     public float evoT, evoCd, slipT; public bool evoShield; public bool evo => evoT > 0f;   // 極大技（ゲージ5本）の効果が続いている間
     public float pb0, pb1, pb2, pbm0, pbm1, pbm2, atk0, mass0; public bool bladeBroken, diskBroken; public readonly float[] pbLast = new float[3];
@@ -415,7 +416,7 @@ public class Koma
     public void Place(Vector3 p)
     {
         pos = p; vel = Vector3.zero; grounded = false; alive = true; down = false; downT = 0; downYaw = 0;
-        evoG = 0; evoT = 0; evoCd = 0; slipT = 0; evoShield = false; bzT = 0; bzStagger = 0; bzKills = 0; lastHitter = null;
+        evoG = 0; saveEvo = UnityEngine.Random.value < 0.5f; evoT = 0; evoCd = 0; slipT = 0; evoShield = false; bzT = 0; bzStagger = 0; bzKills = 0; lastHitter = null;
         st.mass = mass0; baseAtk = atk0; pb0 = pbm0; pb1 = pbm1; pb2 = pbm2; bladeBroken = diskBroken = false;
         spin = spinMax; gauge = 0; dashCd = 0; dashT = 0; airDashUsed = 0; specialPhase = 0; koWhy = ""; shieldT = 0; tornadoT = 0; rushLeft = 0;
         dealt = 0; aerialHits = 0; specials = 0; dashes = 0; kos = 0; koOut = 0; lossWall = 0; lossHit = 0; lossDash = 0; diveTarget = -1; boostCd = 0; System.Array.Clear(spadCd, 0, spadCd.Length); spadHits = 0;

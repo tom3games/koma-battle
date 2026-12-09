@@ -1,26 +1,24 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 2026-11-29 極大技（ゲージ5本たまった時だけ撃てる進化版）。本人の依頼。
-//   ゲージは最大500（100 が1本）。通常の必殺は技ごとの必要量（70〜100）だけ使う。5本たまっている時に必殺ボタン長押しで進化版（全部使う）。
+// 2026-11-29 極大技（ゲージ満タンの時だけ撃てる進化版）。本人の依頼。
+//   2026-12-09 からゲージは3本（100 が1本）。通常の必殺は1本使う。3本たまっている時に必殺ボタン長押しで進化版（3本全部使う）。
 //   進化版は元の効果を全部残して、範囲・時間・威力を上げ、技ごとの追加効果をつける。名前（ルビつき）は ui.js の EVO_NAMES。
 public partial class KomaBoot
 {
-    public const float GaugeCap = 500f;
-    // 2026-11-29 本人「必殺技を1回撃ったら、極大ゲージも1回分減る」: 通常の必殺を撃つたびに、極大ゲージからもその技の必要量を引く（TrySpecial）
-    // 2026-11-29 本人「極大技使えなくない？」: 極大用のゲージ（evoG）を別に持つ。通常のゲージと同じだけたまり、通常の必殺で使っても減らない。EvoCap に届いたら撃てる（1試合の35〜50秒ごろが目安）
-    public float EvoCapV = 600f;                 // 満タンの量（evocap コマンドで検査用に変えられる）
-    public float EvoCap => EvoCapV;
-    public float EvoGainMul = 10f;   // 2026-11-30 本人「極大技がなかなか出せなくなった」: 4→10（実測で10試合中1試合しか満タンにならなかった）。// 極大ゲージは通常の2倍の速さでたまる（通常の必殺を撃つたびに必要量が引かれるので、撃ちながらでも少しずつ増える）
+    // 2026-12-09 本人「必殺が先に溜まって、何本か貯まると極大が打てる感じに」「3本でいい」: ゲージは1本化。1本＝必殺1回、3本満タンで極大（3本全部使う）
+    public const float BarSize = 100f, GaugeCap = 300f;
+    public float GaugeMul = 1.8f;   // ためる速さの倍率（1本目と極大の初回の秒数をここで合わせる。gaugemul コマンドで検査用に変えられる）
+    public float EvoCap => GaugeCap;   // 極大は満タン（3本）で撃てる
     // 2026-11-29 本人「極大技は最短でも1分半はかけて欲しい」: どんなに当て続けても、極大ゲージは「試合の経過秒 × EvoMaxRate」までしかたまらない（満タン 600 ÷ 6.7 ≒ 90秒以降）
     // 極大技の最短秒数はここ1か所（変えたら ui.js の EVO_MIN_SEC も同じ数にする）
     public const float EvoMinSec = 55f;   // 2026-11-30 75→55（試合が55〜105秒で終わり、75秒では間に合わない試合が多い）
-    public float EvoMaxRate = 600f / EvoMinSec; bool evoTest;   // 満タン 600 ÷ 最短秒数
+    public float EvoMaxRate = GaugeCap / EvoMinSec; bool evoTest;   // 満タン 300 ÷ 最短秒数（1本目は最短でも約18秒）
     void GainG(Koma k, float amt)
     {
-        k.gauge = Mathf.Min(GaugeCap, k.gauge + amt);
-        k.evoG = Mathf.Min(EvoCap, k.evoG + amt * EvoGainMul);
-        if (!practice && !evoTest) k.evoG = Mathf.Min(k.evoG, fightT * EvoMaxRate);
+        k.gauge = Mathf.Min(GaugeCap, k.gauge + amt * GaugeMul);
+        if (!practice && !evoTest) k.gauge = Mathf.Min(k.gauge, fightT * EvoMaxRate);
+        k.evoG = k.gauge;   // 送る値の互換のため（極大用の別ゲージは無くなった）
     }
     // 数字の調整はここ
     const float EvoMeteorR = 10f, EvoMeteorDmg = 1.6f, EvoMeteorKnock = 1.8f;
@@ -36,18 +34,18 @@ public partial class KomaBoot
 
     // 撃てるか（ゲージ満タン。スパイラルは回転が2割を切っている時だけ）
     bool evoCasting;
-    public bool EvoReady(Koma k) => k.alive && k.evoG >= EvoCap - 0.01f && (k.sp != 5 || k.SpinRatio < 0.2f) && (k.sp != 10 || k.SpinRatio < 0.5f);
+    public bool EvoReady(Koma k) => k.alive && k.gauge >= GaugeCap - 0.01f && (k.sp != 5 || k.SpinRatio < 0.2f) && (k.sp != 10 || k.SpinRatio < 0.5f);
 
     public void TryEvolved(Koma k, Vector3 aim)
     {
         if (!k.alive || k.specialPhase > 0 || k.tornadoT > 0 || k.shieldT > 0 || k.anchorT > 0 || k.chainTo != null || phase != "fight") return;
-        if (k.evoG < EvoCap - 0.01f) return;
+        if (k.gauge < GaugeCap - 0.01f) return;
         if ((k.sp == 5 && k.SpinRatio >= 0.2f) || (k.sp == 10 && k.SpinRatio >= 0.5f)) { if (k.isPlayer && !autoPlayer) EmitEv("deny", k, 1); return; }
-        int before = k.specials; k.evoT = 6f; float savedG = k.gauge; k.gauge = Mathf.Max(savedG, NeedOf(k));   // 通常の撃ち出しを通す（必要量は通常のゲージが足りなくても足す）
+        int before = k.specials; k.evoT = 6f; float savedG = k.gauge;   // 通常の撃ち出しを通す（1本引かれる）
         EmitEv("evo", k, k.sp);   // 先に知らせる（画面側は続く通常の「special」の派手な演出を省く）
         evoCasting = true; TrySpecial(k, aim); evoCasting = false;
         if (k.specials == before) { k.evoT = 0; k.gauge = savedG; EmitEv("evocancel", k, 0); return; }
-        k.evoG = 0;   // 撃てなかった（相手がいない等）
+        k.gauge = 0; k.evoG = 0;   // 3本全部使う
         SlowFx(0.28f, 0.5f);
         EvoStart(k);
     }
