@@ -77,8 +77,8 @@ if (mode === 'skip') {
     await wait(1500)
   }
   ok(await waitStep('out'), '必殺を撃ったら次（押し出す）へ')
-  await wait(2600)
-  { const d = await st(); ok(Math.hypot(d.k[1].wx - 20.5, d.k[1].wz) < 3, `的は縁の近くに置かれる (${d.k[1].wx.toFixed(1)},${d.k[1].wz.toFixed(1)})`) }
+  // 置いた後は前の段の必殺の残りで流れる事がある。置かれた瞬間を拾う
+  { let d = await st(); for (let i = 0; i < 40 && !(Math.hypot(d.k[1].wx - 20.5, d.k[1].wz) < 3); i++) { await wait(100); d = await st() } ok(Math.hypot(d.k[1].wx - 20.5, d.k[1].wz) < 3, `的は縁の近くに置かれる (${d.k[1].wx.toFixed(1)},${d.k[1].wz.toFixed(1)})`) }
   await shot('4_out')
   // 押し出す: 的の内側から外へ向けて何度かダッシュ（スマホのダッシュは約4.5m 届く。人は寄ってから押す）
   const G = mobile ? 3.5 : 6

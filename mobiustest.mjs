@@ -19,10 +19,10 @@ async function begin() {
 }
 // 床の高さを1点ずつ測る（自分を置いて gh を読む）
 // ゲームと同じ式の床の高さ（Arena.Bowl の Stage 3）。置く時はこちらを使う（状態の読み取りの遅れで外さない）
-const B3 = (x, z) => { const t = Math.min(Math.hypot(x, z), 18) / 18, sw = Math.max(0, (t - 0.62) / 0.38), A = 0.3, fw = (sw < A ? sw * sw / (2 * A) : A / 2 + (sw - A)) / (1 - A / 2); return 1.0 * t * t + 6.0 * fw }
+const B3 = (x, z) => { const t = Math.min(Math.hypot(x, z), 18) / 18, sw = Math.max(0, (t - 0.49) / 0.51), A = 0.3, fw = (sw < A ? sw * sw / (2 * A) : A / 2 + (sw - A)) / (1 - A / 2); return 1.0 * t * t + 7.8 * fw }   // 2026-12-09 v=68: 縁 8.8（壁 7.8・坂の始まり 0.49）
 async function hAt(x, z) {
-  await send(p, `tp|${x},8,${z},0,0,0`)
-  for (let i = 0; i < 300; i++) { await wait(60); const s = await me(); if (s && Math.abs(s.wx - x) < 0.3 && Math.abs(s.wz - z) < 0.3 && s.h > 6) return s.gh }
+  await send(p, `tp|${x},11,${z},0,0,0`)
+  for (let i = 0; i < 300; i++) { await wait(60); const s = await me(); if (s && Math.abs(s.wx - x) < 0.3 && Math.abs(s.wz - z) < 0.3 && s.h > 9) return s.gh }
   return NaN
 }
 
@@ -35,7 +35,7 @@ ok(a.spad === 0, `加速板は出ていない（2026-11-30 本人「消して」
 ok(a.pOn === a.pWant && a.pWant === 16, `床の破片（外の2輪は出さない）${a.pOn}/${a.pWant}`)
 ok(a.base === 0 && a.arc === 0 && a.ice === 0 && a.turn === 0, `ほかのステージの物が出ていない base${a.base} arc${a.arc} ice${a.ice} turn${a.turn}`)
 ok(a.bgOK === 1 && a.mat === 1, `背景の色${a.bgOK}・床の材質${a.mat}`)
-ok(Math.abs(a.rNow - 18) < 0.01 && a.rim > 6.6 && a.rim < 7.3, `半径 ${a.rNow}（ボウル 22.5 の 0.8 倍）・縁の高さ ${a.rim}`)
+ok(Math.abs(a.rNow - 18) < 0.01 && a.rim > 8.5 && a.rim < 9.1, `半径 ${a.rNow}（ボウル 22.5 の 0.8 倍）・縁の高さ ${a.rim}`)
 const prof = []
 for (const r of [0, 4, 8, 11, 12.6, 14, 15.5, 17, 17.9, 18.6]) prof.push([r, +(await hAt(r, 0)).toFixed(2)])
 console.log('断面 [半径, 高さ]', JSON.stringify(prof))
@@ -79,7 +79,8 @@ let vmax = 0, tHit = -1; const t0 = Date.now(); const tg0 = (await p.evaluate(()
 while ((await p.evaluate(() => KB.state.tm)) < tg0 && Date.now() - t0 < 60000) { const s = await me(); const v = Math.hypot(s.vx, s.vz); if (v > vmax) vmax = v; if (tHit < 0 && await p.evaluate(() => KB.events.some(e => e.k === 'spad' && e.i === 0))) tHit = Date.now() - t0; await wait(30) }
 const hits = await p.evaluate(() => KB.events.filter(e => e.k === 'spad' && e.i === 0))
 ok(hits.length === 0, `元の板の場所を通っても加速しない（踏んだ ${hits.length}）`)
-ok(vmax < 6, `速くならない（最高 ${vmax.toFixed(1)} m/秒・入る時 3）`)
+// 2026-12-09 v=68: 坂の始まりを 8.8m へ広げたので、元の板の場所（約12m）は坂の上。坂を転がる分だけ速くなる（実測 6.2）。板で跳ね上がると 10 を超える
+ok(vmax < 8, `速くならない（最高 ${vmax.toFixed(1)} m/秒・入る時 3）`)
 await p.screenshot({ path: 'shots/mobius_pad.png' })
 
 // 4. 時間切れ無し: 時計を200秒にしても崩落・ヒビ・加速の帯が起きない。検査用の pitstart も効かない

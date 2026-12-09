@@ -970,6 +970,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   }
   function tutEv(m) {
     if (!tut || tut.done) return
+    if (m.k === 'phit') tut.hitT = performance.now()
     const id = TUT_STEPS[tut.i].id
     if (id === 'dash' && m.k === 'phit' && m.dash) tutNext()
     else if (id === 'air' && m.k === 'phit' && m.air) tutNext()
@@ -987,8 +988,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       tut.x = me.wx; tut.z = me.wz
       if (tut.moved > 5) tutNext()
     }
-    // 的が縁の上で止まった（ダッシュは縁の手前で止まるので押し切れない）ら、外へ傾けて落とす
-    if (s.id === 'out' && du && du.a !== 0) { const r = Math.hypot(du.wx, du.wz); if (r > 22.8) { tut.lip = tut.lip || performance.now(); if (performance.now() - tut.lip > 800) { tut.lip = 0; send(`tp|${du.wx},${du.h + 0.2},${du.wz},${du.wx / r * 7},5,${du.wz / r * 7},1`) } } else tut.lip = 0 }
+    // 的が縁の上で止まった（ダッシュは縁の手前で止まるので押し切れない）ら、外へ傾けて落とす。自分が当てずに流れて来た時（前の段の必殺の残り）は置き直す
+    if (s.id === 'out' && du && du.a !== 0) { const r = Math.hypot(du.wx, du.wz); if (r > 22.8) { tut.lip = tut.lip || performance.now(); if (performance.now() - tut.lip > 800) { tut.lip = 0; if (performance.now() - (tut.hitT || 0) > 4000) { tutPlace(); return } send(`tp|${du.wx},${du.h + 0.2},${du.wz},${du.wx / r * 7},5,${du.wz / r * 7},1`) } } else tut.lip = 0 }
     // 的が置いた所から離れた（落ちて出直した・押し返した）ら、少し待って置き直す
     if (s.at && du && du.a !== 0 && performance.now() - tutPlaceT > 3500 && Math.hypot(du.wx - s.at[0], du.wz - s.at[1]) > 5) tutPlace()
     if (performance.now() - tut.t0 > TUT_STUCK && !$('coach').classList.contains('stuck')) { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); $('coach').classList.add('stuck'); $('coSkip').textContent = tl('次へ', 'Next') }
