@@ -104,8 +104,9 @@ await wait(500)
 }
 await shot('6_bronze1')
 // 何もしないで負ける → ブロンズでは傷まない・コイン
+// 何もしない自分が長く残る試合もある（150秒で打ち切り。その時は傷みの検査を飛ばす）
 await p.waitForFunction(() => KB.screen === 'result', null, { timeout: 150000 }).catch(() => {})
-const r = await p.evaluate(() => ({ scr: KB.screen, win: KB.result && KB.result.win, t: KB.result && KB.result.time, dmg: JSON.parse(localStorage.getItem('koma-prof')).dmg, dmgShown: !document.getElementById('rsDmg').hidden, coin: JSON.parse(localStorage.getItem('koma-prof')).coin }))
+const r = await p.evaluate(() => ({ scr: KB.screen, win: KB.result && KB.result.win, t: KB.result && KB.result.time, dmg: (JSON.parse(localStorage.getItem('koma-prof')) || {}).dmg, dmgShown: !document.getElementById('rsDmg').hidden, coin: (JSON.parse(localStorage.getItem('koma-prof')) || {}).coin }))
 console.log('result', JSON.stringify(r))
 if (r.scr === 'result' && !r.win) ok(!r.dmg && !r.dmgShown, `ブロンズで負けても傷まない（${Math.round(r.t)}秒で負け・コイン ${r.coin}）`)
 await shot('7_result')
