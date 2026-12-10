@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@500;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="TemplateData/ui.css?v=70">
+<link rel="stylesheet" href="TemplateData/ui.css?v=71">
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
@@ -41,7 +41,7 @@
     <div class="tt-kicker">GYRO RAGNAROK</div>
     <h1 class="tt-name" data-en="GYRO<br>RAGNAROK">ジャイロ<br>ラグナロク</h1>
     <p class="tt-lead" data-en="You are the spinning top. Jump, then drop on them.">自分がコマになる。跳んで、上から落とせ。</p>
-    <div class="tt-btns"><button id="btnPlay" class="btn-main" data-en="Start">はじめる</button><button id="btnPractice" class="btn-sub" data-en="Practice" disabled>練習</button></div>
+    <div class="tt-btns"><button id="btnPlay" class="btn-main" data-en="Start">はじめる</button><button id="btnPractice" class="btn-sub" data-en="Practice" disabled>練習</button><button id="btnQuit" class="btn-sub" data-en="Quit" hidden>終了</button></div>
   </div>
 </div>
 
@@ -117,12 +117,17 @@
       <div class="nm" id="nameMsg"></div>
       <div class="set-row ic-row"><span data-en="Icon">アイコン</span><button id="icEdit" class="btn-sub ic-edit" aria-label="顔をつくる" data-en-aria="Create face"></button></div>
       <div class="set-row"><span data-en="Language">言語</span><div class="lang-seg" id="langSeg" role="group" aria-label="言語"><button class="btn-sub" data-l="ja">日本語</button><button class="btn-sub" data-l="en">English</button></div></div>
-      <div class="set-row"><span>BGM</span><button id="btnBgm" class="btn-sub">オン</button></div>
-      <div class="set-row"><span data-en="Sound FX">効果音</span><button id="btnSe" class="btn-sub">オン</button></div>
+      <div class="set-row"><span>BGM</span><div class="sens-box"><input id="volBgm" type="range" min="0" max="1" step="0.1" value="1" aria-label="BGM の音量" data-en-aria="Music volume"><button id="btnBgm" class="btn-sub">オン</button></div></div>
+      <div class="set-row"><span data-en="Sound FX">効果音</span><div class="sens-box"><input id="volSe" type="range" min="0" max="1" step="0.1" value="1" aria-label="効果音の音量" data-en-aria="Sound effects volume"><button id="btnSe" class="btn-sub">オン</button></div></div>
       <div class="set-row sens-row"><span data-en="Camera sensitivity">カメラ感度</span><div class="sens-box"><input id="sensIn" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="カメラ感度" data-en-aria="Camera sensitivity"><b id="sensV">1.0倍</b></div></div>
+      <div class="set-row" id="fsRow" hidden><span data-en="Display">画面</span><button id="btnFs" class="btn-sub"></button></div>
+      <div class="set-row" id="qRow"><span data-en="Graphics">画質</span><button id="btnQual" class="btn-sub"></button></div>
+      <div class="set-row" id="keyRow"><span data-en="Keyboard">キーボード</span><button id="btnKeys" class="btn-sub"></button></div>
+      <div class="key-box" id="keyBox" hidden></div>
       <div class="set-row"><span data-en="Tutorial">操作の練習</span><button id="btnTut" class="btn-sub" data-en="Play again">もう一度やる</button></div>
       <div class="set-how" id="how"></div>
       <div class="set-row small"><span data-en="Data">記録</span><button id="btnWipe" class="btn-sub">レベルと戦績を消す</button></div>
+      <div class="set-row small" id="quitRow" hidden><span data-en="Game">ゲーム</span><button id="btnQuit2" class="btn-sub" data-en="Quit">終了する</button></div>
       <div class="set-credit" data-en="Sound FX: CC0 (Kenney and others) / BGM: made with Suno">効果音: CC0（Kenney ほか）／BGM: Suno で作成</div>
     </div>
   </section>
@@ -255,11 +260,12 @@
 })();
 window.KB_BUILD = { loader: "Build/docs.loader.js", data: "Build/docs.data.unityweb", framework: "Build/docs.framework.js.unityweb", code: "Build/docs.wasm.unityweb", company: "tom3games", product: "GYRO RAGNAROK", version: "1.0" };
 </script>
-<script src="TemplateData/sfx.js?v=70"></script>
-<script src="TemplateData/ng-words.js?v=70"></script>
-<script src="TemplateData/face-data.js?v=70"></script>
-<script src="TemplateData/face.js?v=70"></script>
-<script src="TemplateData/ui.js?v=70"></script>
-<script src="TemplateData/pad.js?v=70"></script>
+<script src="TemplateData/pc.js?v=71"></script>
+<script src="TemplateData/sfx.js?v=71"></script>
+<script src="TemplateData/ng-words.js?v=71"></script>
+<script src="TemplateData/face-data.js?v=71"></script>
+<script src="TemplateData/face.js?v=71"></script>
+<script src="TemplateData/ui.js?v=71"></script>
+<script src="TemplateData/pad.js?v=71"></script>
 </body>
 </html>

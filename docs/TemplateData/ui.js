@@ -161,7 +161,13 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   const cleanName = n => (window.NG ? NG.clean(n) : String(n || '').trim().slice(0, 8))
   if (prof.name && (cleanName(prof.name) !== prof.name || (window.NG && NG.bad(prof.name)))) prof.name = ''
   const myName = () => prof.name || tl('あなた', 'You')
-  const saveProf = () => store.set('koma-prof', JSON.stringify(prof))
+  let achReady = false
+  const saveProf = () => {
+    if (achReady) { prof.ach = prof.ach || {}; for (const a of ACH) if (a.st && !prof.ach[a.id] && a.ok({})) prof.ach[a.id] = Date.now(); achSync() }
+    store.set('koma-prof', JSON.stringify(prof))
+  }
+  // Steam の実績（器が無ければ何もしない）。持っている物を毎回全部渡し、解除済みかどうかは向こうで見る
+  const achSync = () => { if (window.KBPC) KBPC.ach(ACH.filter(a => prof.ach && prof.ach[a.id]).map(a => a.id)) }
   const myLv = () => levelOf(prof.xp)
 
   // ---------- パーツの熟練度（2026-12-09 v=62）。使った秒数・勝ち・倒した数で5段。保存は prof.ms['top:0'] = {t,w,k,n} ----------
@@ -219,7 +225,28 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     { id: 'stages', t: '全域制圧', d: '4つのステージすべてで勝つ', ok: () => (prof.stw || []).length >= 4 },
     { id: 'win30', t: '歴戦', d: '通算30勝する', ok: () => prof.win >= 30 },
     { id: 'ladder', t: 'ラグナロクの覇者', d: '勝ち抜き戦を最後まで勝ち抜く', ok: () => (prof.lt | 0) >= TIERS.length },
+    // 2026-12-10 Steam の実績に合わせて 30 個に。st = 試合の外でも満たせる物（保存のたびに確かめる）
+    { id: 'bronze', t: '銅を越えて', d: 'ブロンズ級を突破する', st: 1, ok: () => (prof.lt | 0) >= 1 },
+    { id: 'silver', t: '銀を越えて', d: 'シルバー級を突破する', st: 1, ok: () => (prof.lt | 0) >= 2 },
+    { id: 'gold', t: '金を越えて', d: 'ゴールド級を突破する', st: 1, ok: () => (prof.lt | 0) >= 3 },
+    { id: 'plat', t: '白金を越えて', d: 'プラチナ級を突破する', st: 1, ok: () => (prof.lt | 0) >= 4 },
+    { id: 'win10', t: '常連', d: '通算10勝する', ok: () => prof.win >= 10 },
+    { id: 'win100', t: '百戦錬磨', d: '通算100勝する', ok: () => prof.win >= 100 },
+    { id: 'lv10', t: '極みの回転', d: 'レベル10になる', st: 1, ok: () => myLv() >= MAXLV },
+    { id: 'evo', t: '極大解放', d: '極大技を撃つ', ok: () => xp().evo >= 1 },
+    { id: 'sp11', t: '技の百科', d: '11種の必殺それぞれで、撃って勝つ', ok: () => xp().spw.length >= 11 },
+    { id: 'left', t: '逆回り', d: '左回転のコマで勝つ', ok: (m) => m.win && pick.dir === 1 },
+    { id: 'nosp', t: '必殺いらず', d: '必殺を一度も撃たずに勝つ', ok: (m) => m.win && !m.specials },
+    { id: 'close', t: '首の皮一枚', d: '残りの回転が1割以下で勝つ', ok: (m) => m.win && m.spin <= 0.1 },
+    { id: 'fall', t: '重力には勝てない', d: '場外に落ちて負ける', ok: (m) => !m.win && m.why === 'out' },
+    { id: 'air100', t: '空の主', d: '上からの一撃を通算100回当てる', ok: () => xp().air >= 100 },
+    { id: 'ko100', t: '百体撃破', d: '通算100体を自分の手で倒す', ok: () => xp().ko >= 100 },
+    { id: 'ms5', t: '相棒', d: 'パーツ1つの熟練度を最大にする', st: 1, ok: () => Object.keys(prof.ms || {}).some(k => msLv(msPt(prof.ms[k])) >= 5) },
+    { id: 'up10', t: '研ぎ澄まし', d: '育成の強化を1つ最大にする', st: 1, ok: () => UPG.some(u => upgLv(u.k) >= UPG_MAX) },
+    { id: 'face', t: 'コマにも顔がある', d: '自分の顔をつくる', st: 1, ok: () => !!prof.fo },
   ]
+  // 実績のための数（通算）。壊れた保存でも動くように毎回形を整える
+  function xp() { const x = prof.x && typeof prof.x === 'object' ? prof.x : (prof.x = {}); x.evo |= 0; x.air |= 0; x.ko |= 0; if (!Array.isArray(x.spw)) x.spw = []; return x }
   KB_T.TIERS = TIERS; KB_T.tierMatch = tierMatch   // 検査用
   const tierName = T => tl(`${T.n}級`, `${T.n} Tier`)
   const titleOf = tj => { const a = ACH.find(x => x.tj === tj); return a ? a.t : tj }   // 保存は日本語の称号（tj）。表示は今の言語
@@ -262,7 +289,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       dataUrl: B.data + BV, frameworkUrl: B.framework + BV, codeUrl: B.code + BV,
       streamingAssetsUrl: 'StreamingAssets', companyName: B.company, productName: B.product, productVersion: B.version,
       // スマホは描く量を抑える（画素の倍率を下げる）
-      devicePixelRatio: isTouch ? Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(window.devicePixelRatio || 1, 1.25),
+      devicePixelRatio: isTouch ? Math.min(window.devicePixelRatio || 1, 1.5) : (window.KBPC ? KBPC.dpr() : Math.min(window.devicePixelRatio || 1, 1.25)),
       showBanner: (msg, type) => { if (type === 'error') console.error(msg); else console.warn(msg) },
     }, p => { progress = p; $('ldFill').style.width = Math.round(p * 100) + '%'; fightBtn() })
       .then(inst => { unity = inst; window.unityInstance = inst; while (pending.length) unity.SendMessage('KomaBoot', 'Cmd', pending.shift()) })
@@ -308,6 +335,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         KB.ready = true; window.__kbReady = true
         $('ldMini').classList.add('done'); $('load').classList.add('gone')
         if (isTouch) { send('touchmode|1'); send('quality|0') }
+        if (!isTouch && window.KBPC && KBPC.quality() === 'low') send('quality|0')
         sendLoadout()
         send(camFor())
         fightBtn()
@@ -457,7 +485,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       case 'evo': { const me = m.i === 0, kind = m.p | 0
         Snd.play('boom', { vol: me ? 1 : 0.55, rate: 0.5 }); Snd.play('whoosh', { vol: me ? 1 : 0.5, rate: 0.6 }); Snd.play('clang', { vol: me ? 0.9 : 0.4, rate: 0.6, delay: 0.05 }); Snd.duck(0.3, 2)
         evoAt = performance.now()
-        if (me) { evoBanner(kind); shakeScreen() } else tint(kind, 0.5)
+        if (me) { evoBanner(kind); shakeScreen(); if (!practice && !tut) xp().evo++ } else tint(kind, 0.5)
         break }
       case 'evocancel': evoAt = 0; if (m.i === 0) { $('banner').classList.remove('on', 'evo'); $('evoGlow').classList.remove('on') } break
       case 'trailhit': Snd.play('clang', { vol: m.i === 0 ? 0.6 : 0.35, rate: 1.6 }); Snd.play('hit', { vol: 0.25, rate: 1.3 }); break
@@ -589,7 +617,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     }
     $('ladder').innerHTML = h
   }
+  const keyH = h => window.KBPC ? KBPC.keyHtml(h) : h
   function renderSet() {
+    renderPc()
     $('icEdit').innerHTML = `<i class="ic-th">${avaHTML()}</i>${tl('つくる', 'Edit')}`
     if (document.activeElement !== $('nameIn')) $('nameIn').value = prof.name
     $('btnBgm').textContent = bgmOn ? tl('オン', 'On') : tl('オフ', 'Off'); $('btnSe').textContent = sfxOn ? tl('オン', 'On') : tl('オフ', 'Off')
@@ -599,9 +629,50 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       ? (lang === 'en'
         ? `<span><b>Left</b>Stick to move (drag outside it to look)</span><span><b>Right</b>Drag and release to dash (dive if airborne)</span><span><b>Star</b>Special when it glows (hold for ultimate)</span><span><b>Brace</b>While held (let go of the left stick)</span><p>${rule}</p>`
         : `<span><b>左</b>スティックで動く（外をなぞると視点）</span><span><b>右</b>倒して離すとダッシュ（空中なら急降下）</span><span><b>星</b>光ったら必殺（長押しで極大）</span><span><b>踏ん張り</b>押している間（左のスティックは離す）</span><p>${rule}</p>`)
-      : (lang === 'en'
+      : keyH(lang === 'en'
         ? `<span><b>WASD</b>Move</span><span><b>Shift</b>Run</span><span><b>Shift x2</b>Super boost</span><span><b>Space</b>Jump</span><span><b>F</b>Brace (spin drains)</span><span><b>C</b>Aim at opponent</span><span><b>Mouse</b>Look</span><span><b>Left click</b>Dash</span><span><b>Right click</b>Special (hold for ultimate)</span><p>${rule}</p>`
         : `<span><b>WASD</b>移動</span><span><b>Shift</b>速く</span><span><b>Shift2回</b>超加速</span><span><b>Space</b>ジャンプ</span><span><b>F</b>踏ん張り（回転が減る）</span><span><b>C</b>相手に照準</span><span><b>マウス</b>視点</span><span><b>左クリック</b>ダッシュ</span><span><b>右クリック</b>必殺（長押しで極大）</span><p>${rule}</p>`)
+  }
+
+  // ---------- PC の設定: キーの割り当て・全画面・画質・終了（2026-12-10） ----------
+  let keyWait = null
+  function renderPc() {
+    const K = window.KBPC; if (!K) return
+    $('keyRow').hidden = isTouch
+    $('btnKeys').textContent = $('keyBox').hidden ? tl('変える', 'Change') : tl('閉じる', 'Close')
+    $('keyBox').innerHTML = K.ACT.map(a => `<button class="btn-sub key-b${keyWait === a[0] ? ' wait' : ''}" data-k="${a[0]}"><span>${tl(a[2], a[3])}</span><b>${keyWait === a[0] ? tl('キーを押す', 'Press a key') : K.keyName(K.bind()[a[0]])}</b></button>`).join('') + `<button class="btn-sub key-b" data-k="">${tl('最初に戻す', 'Reset')}</button>`
+    $('keyBox').querySelectorAll('button').forEach(b => b.onclick = () => { Snd.play('ui', { vol: 0.4 }); if (!b.dataset.k) { keyWait = null; K.resetKeys() } else keyWait = keyWait === b.dataset.k ? null : b.dataset.k; renderSet() })
+    $('qRow').hidden = isTouch; $('btnQual').textContent = { low: tl('軽い', 'Low'), mid: tl('標準', 'Medium'), high: tl('高い', 'High') }[K.quality()]
+    $('fsRow').hidden = $('quitRow').hidden = $('btnQuit').hidden = !K.app
+    if (K.app) $('btnFs').textContent = K.P.isFull() ? tl('全画面', 'Fullscreen') : tl('ウィンドウ', 'Windowed')
+  }
+  addEventListener('keydown', e => {
+    if (!keyWait) return
+    e.preventDefault(); e.stopImmediatePropagation()
+    const a = keyWait
+    if (e.code === 'Escape' || KB.screen !== 'hub') keyWait = null
+    else if (KBPC.setKey(a, e.code)) { keyWait = null; Snd.play('ui', { vol: 0.5 }) } else return
+    renderSet()
+  }, true)
+  $('btnKeys').onclick = () => { Snd.play('ui', { vol: 0.4 }); keyWait = null; $('keyBox').hidden = !$('keyBox').hidden; renderSet() }
+  $('btnQual').onclick = () => {
+    const K = window.KBPC; Snd.play('ui', { vol: 0.4 }); K.setQuality(K.QL[(K.QL.indexOf(K.quality()) + 1) % 3])
+    if (unity && unity.Module) unity.Module.devicePixelRatio = K.dpr()
+    send('quality|' + (K.quality() === 'low' ? 0 : 1)); renderPc()
+  }
+  if (window.KBPC && !isTouch) addEventListener('resize', () => { if (unity && unity.Module) unity.Module.devicePixelRatio = KBPC.dpr() })
+  if (window.KBPC && KBPC.app) {
+    const P = KBPC.P
+    addEventListener('resize', () => setTimeout(renderPc, 300))
+    $('btnFs').onclick = () => { Snd.play('ui', { vol: 0.4 }); P.full(!P.isFull()); setTimeout(renderPc, 400) }
+    $('btnQuit').onclick = $('btnQuit2').onclick = () => P.quit()
+    // キーボードとマウスでも一時停止できるように: Esc（マウスの固定が外れる）・窓から離れた時
+    let wasLock = false, autoAt = 0
+    const inFight = () => KB.screen === 'hud' && KB.state && (KB.state.ph === 'fight' || KB.state.ph === 'count') && KB.state.sw !== 1
+    const pauseOn = () => { if (inFight() && !KB.isPaused()) { autoAt = performance.now(); KB.setPause(true) } }
+    document.addEventListener('pointerlockchange', () => { const l = !!document.pointerLockElement; if (wasLock && !l && !padOn()) pauseOn(); wasLock = l })
+    addEventListener('blur', pauseOn)
+    addEventListener('keydown', e => { if (e.code !== 'Escape' || e.repeat || document.pointerLockElement || performance.now() - autoAt < 300) return; if (KB.isPaused && KB.isPaused()) { KB.setPause(false); lockMouse() } else pauseOn() })
   }
 
   // ---------- 顔づくり ----------
@@ -986,7 +1057,13 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     if (!tut || tut.done) return
     if (m.k === 'phit') tut.hitT = performance.now()
     const id = TUT_STEPS[tut.i].id
-    if (id === 'dash' && m.k === 'phit' && m.dash) tutNext()
+    // ダッシュの勢いが残っている間に当たれば合格（遠い的には、ダッシュの時間が切れてから届く）。
+    // 障害物の陰で止まると何度やっても障害物に当たるので、3回続けて外したら、お互いを見通せる所へ置き直す
+    if (id === 'dash' && m.k === 'dash' && m.i === 0 && (m.p | 0) === 0) {
+      tut.dashAt = performance.now(); tut.miss = (tut.miss | 0) + 1
+      if (tut.miss >= 3) { tut.miss = 0; const i0 = tut.i; setTimeout(() => { if (tut && tut.i === i0 && !tut.done && !$('coach').classList.contains('ok')) { send('pracreset'); send('tp|-1,4,0,0,0,0,1') } }, 900) }
+    }
+    if (id === 'dash' && m.k === 'phit' && (m.dash || performance.now() - (tut.dashAt || -9999) < 1500)) tutNext()
     else if (id === 'air' && m.k === 'phit' && m.air) tutNext()
     else if (id === 'sp' && m.k === 'special' && m.i === 0) tutNext()
     else if (id === 'out' && m.k === 'ko' && m.i === 1 && m.why === 'out') tutNext()
@@ -1048,7 +1125,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     store.set('koma-tech', String(now)); techApply()
     const rows = []
     for (let i = had; i < now; i++) if (padOn()) TECH_PAD()[i].forEach(r => rows.push(`<span><b>${r[0]}</b>${tl(r[1], r[2])}</span>`)); else for (const r of (isTouch ? TECH[i].touch : TECH[i].pc)) rows.push(`<span><b>${tl(r[0], r[1])}</b>${tl(r[2], r[3])}</span>`)
-    return rows.length ? `<div class="rs-tech"><em>${tl('新しい技', 'New moves')}</em>${rows.join('')}</div>` : ''
+    return rows.length ? keyH(`<div class="rs-tech"><em>${tl('新しい技', 'New moves')}</em>${rows.join('')}</div>`) : ''
   }
   // PC: 最初のうち（ブロンズ級の間）は試合の始めに3つ＋必殺の操作を数秒だけ出す
   let keysT = 0
@@ -1057,8 +1134,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     if ((isTouch && !padOn()) || practice || techLv() >= 1) { k.hidden = true; return }
     if (padOn()) k.innerHTML = padHow().slice(0, 5).filter(r => r[2]).map(r => `<span><b>${r[0]}</b>${r[1]}</span>`).join('')
     else
-    k.innerHTML = tl('<span><b>WASD</b>移動</span><span><b>左クリック</b>ダッシュ</span><span><b>Space</b>ジャンプ</span><span><b>右クリック</b>必殺</span>',
-      '<span><b>WASD</b>Move</span><span><b>Left click</b>Dash</span><span><b>Space</b>Jump</span><span><b>Right click</b>Special</span>')
+    k.innerHTML = keyH(tl('<span><b>WASD</b>移動</span><span><b>左クリック</b>ダッシュ</span><span><b>Space</b>ジャンプ</span><span><b>右クリック</b>必殺</span>',
+      '<span><b>WASD</b>Move</span><span><b>Left click</b>Dash</span><span><b>Space</b>Jump</span><span><b>Right click</b>Special</span>'))
     k.hidden = false; k.classList.remove('fade')
     keysT = setTimeout(() => { k.classList.add('fade'); keysT = setTimeout(() => { k.hidden = true }, 600) }, 11000)
   }
@@ -1292,6 +1369,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     if (!m.win && canDmg) prof.dmg = true
     // 挑戦: 新しく満たした物を記録（初めての1つは名札にも付ける）
     prof.ach = prof.ach || {}
+    { const x = xp(); x.air += Math.max(0, m.aerial | 0); x.ko += Math.max(0, m.kos | 0); if (m.win && m.specials > 0 && !x.spw.includes(pick.sp)) x.spw.push(pick.sp) }
     const newAch = ACH.filter(a => !prof.ach[a.id] && a.ok(m, matchCpu))
     for (const a of newAch) prof.ach[a.id] = Date.now()
     if (newAch.length && !prof.title) prof.title = newAch[0].tj
@@ -1302,7 +1380,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
         return `<div class="ms-row"><span class="ms-n"><small>${tl('熟練', 'Mastery')}</small>${pa.n}</span><i class="ms-bar"><u style="width:${f}%"></u></i><b class="ms-l l${u.l1}">${MS_ROMAN[u.l0]} → ${MS_ROMAN[u.l1]}</b></div>${u.l1 >= 5 ? `<div class="ms-mei">${tl('最大。装備ページで銘を刻める', 'Max. Engrave a name on the Gear page')}</div>` : ''}` }).join('') }
     $('rsLdr').hidden = !ldrMsg; $('rsLdr').innerHTML = ldrMsg
     $('rsAch').hidden = !newAch.length
-    $('rsAch').innerHTML = newAch.length ? `<b>${tl('挑戦達成', 'Challenge complete')}</b>${newAch.map(a => tl(`称号「${a.t}」　${a.d}`, `Title "${a.t}"  ${a.d}`)).join('<br>')}` : ''
+    $('rsAch').innerHTML = newAch.length ? `<b>${tl('挑戦達成', 'Challenge complete')}</b>${newAch.slice(0, 3).map(a => tl(`称号「${a.t}」　${a.d}`, `Title "${a.t}"  ${a.d}`)).join('<br>')}${newAch.length > 3 ? tl(`<br>ほか${newAch.length - 3}個`, `<br>+${newAch.length - 3} more`) : ''}` : ''
     $('btnAgain').textContent = cm ? (m.win ? (cm.step >= 2 ? (cm.t + 1 < TIERS.length ? tl('次の階級へ', 'Next tier') : tl('もう一回', 'Again')) : tl('次の試合へ', 'Next match')) : tl('再挑戦', 'Retry')) : tl('もう一回', 'Again')
     const lv1 = levelOf(prof.xp)
     m.gain = gain; m.lvBefore = lv0; m.lvAfter = lv1
@@ -1392,6 +1470,13 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   $('sensIn').oninput = e => setSens(+e.target.value)
   setSens(camSens)
   function applyMute() { muted = !bgmOn && !sfxOn; Snd.setParts(bgmOn, sfxOn); Snd.setMute(muted); store.set('koma-bgm', bgmOn ? '1' : '0'); store.set('koma-se', sfxOn ? '1' : '0'); store.set('koma-mute', muted ? '1' : '0'); $('btnBgm').textContent = bgmOn ? tl('オン', 'On') : tl('オフ', 'Off'); $('btnSe').textContent = sfxOn ? tl('オン', 'On') : tl('オフ', 'Off'); $('muteX').hidden = !muted; $('muteWave').style.display = muted ? 'none' : '' }
+  // 音量（2026-12-10 Steam 版の設定。ブラウザ版も同じ）
+  const volOf = k => { const v = parseFloat(store.get(k, '1')); return v >= 0 && v <= 1 ? v : 1 }
+  Snd.vBgm = volOf('koma-vbgm'); Snd.vSfx = volOf('koma-vsfx')
+  for (const [id, key, f] of [['volBgm', 'koma-vbgm', 'vBgm'], ['volSe', 'koma-vsfx', 'vSfx']]) {
+    const el = $(id); el.value = Snd[f]
+    el.oninput = () => { Snd[f] = +el.value; store.set(key, String(Snd[f])); if (f === 'vBgm' ? !bgmOn : !sfxOn) { if (f === 'vBgm') bgmOn = true; else sfxOn = true } Snd.init(); applyMute(); if (f === 'vSfx') Snd.play('tink', { vol: 0.5 }) }
+  }
   applyMute()
   $('btnMute').onclick = () => { const on = muted; bgmOn = on; sfxOn = on; Snd.init(); applyMute() }
   $('btnBgm').onclick = () => { bgmOn = !bgmOn; Snd.init(); applyMute() }
@@ -1413,7 +1498,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     const b = $('btnWipe')
     if (!wipeT) { b.textContent = tl('もう一度押すと消えます', 'Press again to erase'); wipeT = setTimeout(() => { wipeT = 0; b.textContent = tl('レベルと戦績を消す', 'Erase level and record') }, 3500); return }
     clearTimeout(wipeT); wipeT = 0; b.textContent = tl('レベルと戦績を消す', 'Erase level and record')
-    prof.xp = 0; prof.win = 0; prof.lose = 0; prof.seen = 1; Object.assign(prof, { lt: 0, ls: 0, rs: {}, ach: {}, stw: [], title: '', achSeen: 0, coin: 0, up: {}, dmg: false }); ladSel = -1; saveProf(); fixPick(); renderEverything()
+    prof.xp = 0; prof.win = 0; prof.lose = 0; prof.seen = 1; Object.assign(prof, { lt: 0, ls: 0, rs: {}, ach: {}, stw: [], title: '', achSeen: 0, coin: 0, up: {}, dmg: false, x: {} }); ladSel = -1; saveProf(); fixPick(); renderEverything()
   }
   function renderEverything() { renderHome(); renderGrow(); renderSet(); renderRec(); renderHeader(); if (curPg === 'gear') buildSlots(); sendLoadout() }
 
@@ -1633,6 +1718,24 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     stages: ['Total Conquest', 'Win on all 4 stages'],
     win30: ['Veteran', 'Reach 30 total wins'],
     ladder: ['Ragnarok Champion', 'Clear the Ladder all the way'],
+    bronze: ['Beyond Bronze', 'Clear the Bronze Tier'],
+    silver: ['Beyond Silver', 'Clear the Silver Tier'],
+    gold: ['Beyond Gold', 'Clear the Gold Tier'],
+    plat: ['Beyond Platinum', 'Clear the Platinum Tier'],
+    win10: ['Regular', 'Reach 10 total wins'],
+    win100: ['Battle-Hardened', 'Reach 100 total wins'],
+    lv10: ['Peak Rotation', 'Reach level 10'],
+    evo: ['Unleashed', 'Fire an Ultimate'],
+    sp11: ['Encyclopedia of Violence', 'Win a match with each of the 11 specials, firing it at least once'],
+    left: ['Contrarian', 'Win with a left-spin top'],
+    nosp: ['Nothing Special', 'Win without firing a special'],
+    close: ['By a Thread', 'Win with 10% or less of your spin left'],
+    fall: ['Gravity Wins', 'Lose by falling out of the arena'],
+    air100: ['Death from Above', 'Land 100 hits from above in total'],
+    ko100: ['Century of KOs', 'Knock out 100 opponents yourself in total'],
+    ms5: ['Old Friend', 'Max out the mastery of one part'],
+    up10: ['Razor Edge', 'Max out one upgrade'],
+    face: ['Every Top Has a Face', 'Create your own face'],
   }
   const EN_UPG = { atk: ['Sharpen Blade', 'Damage you deal rises 3% per level'], def: ['Thicken Disc', 'Damage you take falls 3% per level'], stam: ['Tune Core', 'Your spin amount rises 3% per level'] }
   const EN_PRAC = {
@@ -1682,9 +1785,11 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     fightBtn(); renderEverything(); renderFace(); renderSets()
   }
   document.querySelectorAll('#langSeg button').forEach(b => b.onclick = () => { Snd.play('ui', { vol: 0.4 }); setLang(b.dataset.l) })
+  KB.achList = () => ACH.map(a => ({ id: a.id, t: a.t, d: a.d }))
   KB.setLang = setLang; KB.lang = () => lang
 
   applyLang(); setSens(camSens); applyMute()
+  achReady = true; saveProf()
   show('title')
   renderHeader(); renderSet(); fightBtn()
 })()

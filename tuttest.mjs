@@ -81,7 +81,7 @@ if (mode === 'skip') {
   { let d = await st(); for (let i = 0; i < 40 && !(Math.hypot(d.k[1].wx - 20.5, d.k[1].wz) < 3); i++) { await wait(100); d = await st() } ok(Math.hypot(d.k[1].wx - 20.5, d.k[1].wz) < 3, `的は縁の近くに置かれる (${d.k[1].wx.toFixed(1)},${d.k[1].wz.toFixed(1)})`) }
   await shot('4_out')
   // 押し出す: 的の内側から外へ向けて何度かダッシュ（スマホのダッシュは約4.5m 届く。人は寄ってから押す）
-  const G = mobile ? 3.5 : 6
+  const G = process.env.KB_GL === 'metal' ? 1.9 : mobile ? 3.5 : 6   // 実速では坂上りのダッシュは約2.6m。6m 手前からでは届かない（2026-12-11）
   for (let r = 0; r < 10 && (await step()) === 'out'; r++) {
     await human()
     const d = await st(); if (!d.k[1].a) { await wait(500); continue }

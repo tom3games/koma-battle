@@ -829,3 +829,21 @@ body.pad #touch,body.pad #hint{display:none!important}
 .ps-how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px;font-size:15px;font-weight:700}
 .ps-how b{color:var(--gold);margin-right:10px;display:inline-block;min-width:116px}
 .ps-how:empty{display:none}
+
+/* 2026-12-10 PC の設定（キーの割り当て） */
+.set-row[hidden],.key-box[hidden],#btnQuit[hidden]{display:none}
+.key-box{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.key-b{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 10px;min-width:0}
+.key-b b{color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.key-b.wait{outline:2px solid var(--gold)}
+/* 2026-12-10 「パッシブ」が2行に割れていた */
+@media (min-width:700px){html:not([lang=en]) .slot-name{letter-spacing:0;white-space:nowrap}}
+/* 2026-12-11 見出しの折れ・必殺の文字に線が重なる・ロゴの重なりを直す */
+.ld-row .ln,.slot-name{white-space:nowrap;letter-spacing:0}
+html:not([lang=en]) .ld-row .ln,html:not([lang=en]) .slot-name{font-size:11px}
+.h-logo{display:none}
+#spChip::before{top:auto;height:7px}
+#spChip span{z-index:2}
+html:not([lang=en]) .ld-row{grid-template-columns:48px 52px 1fr}
+@media (max-height:520px){.detail .ms-det{display:none}}
+@media (max-width:699px){html:not([lang=en]) .slot-name{font-size:10px;letter-spacing:-.04em}}

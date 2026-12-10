@@ -1,6 +1,6 @@
 import './mute-auto.mjs'
 import { chromium } from 'playwright'
-export const GL_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+export const GL_ARGS = process.env.KB_GL === 'metal' ? ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']   // 2026-12-11 KB_GL=metal なら Mac の GPU で速く回る
 export async function open(url, { w = 1280, h = 720, mobile = false, keepMode = false, tut = false } = {}) {
   const b = await chromium.launch({ args: GL_ARGS })
   // 2026-12-10 英語対応: 端末の言語が ja 以外だと英語で始まるので、検査は日本語の端末（locale ja-JP）で。?lang=en の URL なら英語

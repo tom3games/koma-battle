@@ -38,10 +38,10 @@ for (const [w, h, q] of [[1280, 720, ''], [1280, 800, '?lang=en']]) {
       const roots = ['.pg.on', '#hdr', '#nav'], all = roots.flatMap(x => [...document.querySelector(x).querySelectorAll('button,input')]).filter(e => !e.disabled && e.getBoundingClientRect().width > 4)
       const at = () => { const r = ring.getBoundingClientRect(); let best = null, d = 1e9; for (const e of all) { const q = e.getBoundingClientRect(), z = Math.abs(q.left - 5 - r.left) + Math.abs(q.top - 5 - r.top) + Math.abs(q.width + 10 - r.width) + Math.abs(q.height + 10 - r.height); if (z < d) { d = z; best = e } } return d < 8 ? best : null }
       const seen = new Set(), tried = new Map(), ds = [12, 13, 14, 15]
-      for (let n = 0; n < 420 && seen.size < all.length; n++) {
+      for (let n = 0; n < (window.__padN || 1600) && seen.size < all.length; n++) {
         const c = at(); if (c) seen.add(c)
         const t = tried.get(c) || {}; tried.set(c, t)
-        const i = c && c.type === 'range' ? (n % 2 ? 12 : 13) : ds.slice().sort((a, b) => (t[a] || 0) - (t[b] || 0) || Math.random() - .5)[0]
+        const i = c && c.type === 'range' ? ((t[13] || 0) <= (t[12] || 0) ? 13 : 12) : ds.slice().sort((a, b) => (t[a] || 0) - (t[b] || 0) || Math.random() - .5)[0]
         t[i] = (t[i] || 0) + 1
         const F = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
         gp.buttons[i].pressed = true; await F(); gp.buttons[i].pressed = false; await F()
@@ -68,7 +68,7 @@ for (const [w, h, q] of [[1280, 720, ''], [1280, 800, '?lang=en']]) {
   await bset(p, B, 1); await wait(400); ok((await me()).br === 1, 'B 踏ん張り'); await bset(p, B, 0); await wait(250); ok((await me()).br !== 1, 'B を離すと解ける')
   await send(p, 'evog|100'); await wait(300); const sp0 = await p.evaluate(() => window.KB.events.filter(e => e.k === 'special' && e.i === 0).length); await hold(p, Y); await wait(900); ok(await p.evaluate(() => window.KB.events.filter(e => e.k === 'special' && e.i === 0).length) > sp0, 'Y 必殺')
   await hold(p, LB); await hold(p, RB); await hold(p, R3); ok(await cnt(p, 'super') === 1 && await cnt(p, 'lean') === 1 && await cnt(p, 'aimc') === 1, 'LB/RB/R3')
-  await bset(p, LT, 1); await wait(150); ok(await last(p, 'sprint') === 'sprint|1', 'LT 走る'); await bset(p, LT, 0); await wait(150); ok(await last(p, 'sprint') === 'sprint|0', 'LT を離す')
+  await bset(p, LT, 1); await wait(150); await frames(p); ok(await last(p, 'sprint') === 'sprint|1', 'LT 走る'); await bset(p, LT, 0); await wait(150); await frames(p); ok(await last(p, 'sprint') === 'sprint|0', 'LT を離す')
   ok(/Y/.test(await p.evaluate(() => document.getElementById('spTxt').textContent)), 'HUD の文言', await p.evaluate(() => document.getElementById('spTxt').textContent))
   await p.screenshot({ path: `${SH}/pad_3fight${q ? 'en' : ''}.png` })
   await hold(p, START); await wait(300); const t1 = (await state(p)).tm; await wait(1200); const t2 = (await state(p)).tm
@@ -93,8 +93,8 @@ for (const [w, h, q] of [[1280, 720, ''], [1280, 800, '?lang=en']]) {
   await p.waitForFunction(() => window.KB.tut() && window.KB.state && window.KB.state.ph === 'fight', null, { timeout: 60000 }); await wait(400)
   ok(/左スティック/.test(await p.evaluate(() => document.getElementById('coMain').textContent)), '最初の3分: 文言がパッド'); await p.screenshot({ path: `${SH}/pad_6tut.png` })
   await ax(p, [0.7, -0.7, 0, 0]); await p.waitForFunction(() => window.KB.tut().i >= 1, null, { timeout: 30000 }).catch(() => {}); ok((await p.evaluate(() => window.KB.tut().i)) >= 1, '最初の3分: 動くで次へ'); await ax(p, [0, 0, 0, 0])
-  for (let i = 0; i < 14 && (await p.evaluate(() => window.KB.tut().i)) < 2; i++) { await hold(p, X); await wait(900) } ok((await p.evaluate(() => window.KB.tut().i)) >= 2, '最初の3分: ダッシュで次へ')
-  await hold(p, BACK); await wait(700); ok(await p.evaluate(() => document.getElementById('coach').classList.contains('fin')), 'View で飛ばす'); await wait(500); await hold(p, A); await wait(1200); ok((await scr(p))[0] === 'hud' && !(await p.evaluate(() => window.KB.tut())), 'A でブロンズ1戦目へ')
+  for (let i = 0; i < 40 && (await p.evaluate(() => window.KB.tut().i)) < 2; i++) { await hold(p, X); await wait(900) } ok((await p.evaluate(() => window.KB.tut().i)) >= 2, '最初の3分: ダッシュで次へ')
+  await hold(p, BACK); await wait(700); ok(await p.evaluate(() => document.getElementById('coach').classList.contains('fin')), 'View で飛ばす'); await wait(500); await hold(p, A); await p.waitForFunction(() => !window.KB.tut(), null, { timeout: 20000 }).catch(() => {}); await wait(600); ok((await scr(p))[0] === 'hud' && !(await p.evaluate(() => window.KB.tut())), 'A でブロンズ1戦目へ')
   await hold(p, START); await hold(p, RG); await hold(p, A); await wait(600); await hold(p, B); await wait(500); ok((await scr(p))[0] === 'title', 'ホームで B→タイトル', await scr(p))
   await hold(p, DN); await hold(p, RG); await hold(p, A); await wait(1500); ok(await p.evaluate(() => window.KB.ui.practice()), '練習場に入る'); await p.waitForFunction(() => window.KB.state.ph === 'fight', null, { timeout: 30000 })
   await hold(p, BACK); await wait(300); ok(await foc(p) === 'prReset', '練習: View で設定の操作', await foc(p)); await p.screenshot({ path: `${SH}/pad_7prac.png` }); await hold(p, B); ok(await foc(p) === null, '練習: B で戻る')

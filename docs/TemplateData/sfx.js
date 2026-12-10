@@ -11,7 +11,7 @@
 // 戻ってきても（bfcache の pageshow を含む）勝手に鳴らさない。次に本人が画面に触った時だけ鳴らし直す
 // （2026-11-11 練り消し: 横丁に戻っても iPhone で BGM が鳴り続けた。止める処理が無かった）
 const Snd = {
-  ctx: null, sfxGain: 1, muted: false, bgmOn: true, sfxOn: true, files: {}, bufs: {}, last: {}, played: {}, loops: {}, away: false, life: { hide: 0, wake: 0 },
+  ctx: null, sfxGain: 1, muted: false, bgmOn: true, sfxOn: true, vBgm: 1, vSfx: 1, files: {}, bufs: {}, last: {}, played: {}, loops: {}, away: false, life: { hide: 0, wake: 0 },
   def(map) { for (const k in map) this.files[k] = [].concat(map[k]); if (this.ctx) this.load() },
   init() {
     if (this.ctx) { if (this.away) this.wake(); else if (this.ctx.state === 'suspended') this.ctx.resume(); return }
@@ -20,7 +20,7 @@ const Snd = {
       const c = this.ctx = new AC()
       this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.9
       this.an = c.createAnalyser(); this.an.fftSize = 2048; this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -9; this.comp.knee.value = 6; this.comp.ratio.value = 10; this.comp.attack.value = 0.003; this.comp.release.value = 0.18; this.master.connect(this.comp); this.comp.connect(this.an); this.an.connect(c.destination)
-      this.sfxSw = c.createGain(); this.sfxSw.gain.value = this.sfxOn ? 1 : 0; this.sfxSw.connect(this.master); this.bgmSw = c.createGain(); this.bgmSw.gain.value = this.bgmOn ? 1 : 0; this.bgmSw.connect(this.master)   // 設定の BGM・効果音のオンオフ（2026-12-09）
+      this.sfxSw = c.createGain(); this.sfxSw.gain.value = this.sfxOn ? this.vSfx : 0; this.sfxSw.connect(this.master); this.bgmSw = c.createGain(); this.bgmSw.gain.value = this.bgmOn ? this.vBgm : 0; this.bgmSw.connect(this.master)   // 設定の BGM・効果音のオンオフ（2026-12-09）
       this.sfxBus = c.createGain(); this.sfxBus.gain.value = this.sfxGain || 1; this.sfxBus.connect(this.sfxSw)
       this.bed = c.createGain(); this.bed.gain.value = 1; this.bed.connect(this.bgmSw)   // 環境音と BGM（duck で下げる）
       // こもらせる道（壁の向こう・ほかの音にかき消された時）
@@ -40,7 +40,7 @@ const Snd = {
       try { const res = await fetch(u); if (!res.ok) throw new Error('fetch ' + res.status); const ab = await res.arrayBuffer(); this.bufs[u] = await new Promise((ok, ng) => { const pr = this.ctx.decodeAudioData(ab, ok, ng); if (pr && pr.catch) pr.catch(ng) }) } catch (e) { delete this.bufs[u] }   // 古い Safari はコールバック形しか無い
     }))
   },
-  setParts(bgm, sfx) { this.bgmOn = bgm; this.sfxOn = sfx; if (this.bgmSw) this.bgmSw.gain.value = bgm ? 1 : 0; if (this.sfxSw) this.sfxSw.gain.value = sfx ? 1 : 0 },
+  setParts(bgm, sfx) { this.bgmOn = bgm; this.sfxOn = sfx; if (this.bgmSw) this.bgmSw.gain.value = bgm ? this.vBgm : 0; if (this.sfxSw) this.sfxSw.gain.value = sfx ? this.vSfx : 0 },
   setMute(m) { this.muted = m; if (this.master) this.master.gain.value = m || this.away ? 0 : 0.9 },
   // ページを離れる時: ループを全部止め（何を鳴らしていたかは覚える）、スピーカー手前を0にして suspend
   sleep() {

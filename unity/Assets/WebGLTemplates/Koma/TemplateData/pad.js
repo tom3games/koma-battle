@@ -152,7 +152,10 @@
     if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur()
     const c = cur.getBoundingClientRect()
     let best = null, bs = 1e9
-    for (const el of all) {
+    // 縦は、まず同じページの中で探す。画面の外にある行より、下に固定されたメニューの方が近いと見えて飛ばしてしまうので
+    const pg = dy && cur.closest('.pg'), same = pg ? all.filter(e => pg.contains(e)) : all
+    for (const list of same === all ? [all] : [same, all]) { if (best) break
+    for (const el of list) {
       if (el === cur) continue
       const r = el.getBoundingClientRect()
       const gx = Math.max(0, r.left - c.right, c.left - r.right), gy = Math.max(0, r.top - c.bottom, c.top - r.bottom)   // 横と縦のすき間（重なっていれば0）
@@ -161,7 +164,7 @@
       if (dx ? (gx === 0 && gy > 0) : (gy === 0 && gx > 0)) continue   // 押した向きには離れていない物（横に押したのに真下、など）
       const s = (dx ? gx : gy) + (dx ? gy : gx) * 2.5 + Math.abs(dx ? oy : ox) * 0.15
       if (s < bs) { bs = s; best = el }
-    }
+    } }
     if (best) { U.snd('ui', 0.2); focus(best) }
   }
   function press() {
