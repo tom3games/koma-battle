@@ -8,7 +8,7 @@ public class Materials
 {
     Material std, stdE, vtx, add, alpha;
     public Material Floor, Floor2, Floor3, Floor4, TurnBand, TurnSpoke, TurnSplit, TurnEdge, Ice, Base, Arc, Pad, PadSlot, Boost, Sky, Line, Stands, Truss, Warn;
-    public Texture2D Dot, Streak, Brushed, Worn, Chevron, Funnel;
+    public Texture2D Dot, Sweep, Brushed, Worn, Chevron, Funnel;
 
     public Materials()
     {
@@ -18,7 +18,7 @@ public class Materials
         add = Resources.Load<Material>("M_Add");
         alpha = Resources.Load<Material>("M_Alpha");
         Dot = DotTex(64);
-        Streak = StreakTex(128);
+        Sweep = SweepTex(64, 16);
         Brushed = BrushedTex(256);
         Worn = WornTex(256);
         Chevron = ChevronTex();
@@ -400,18 +400,16 @@ public class Materials
     }
 
     // 回転の残像: 輪の上に流れる筋
-    static Texture2D StreakTex(int n)
+    // 回転の残像の筋: 横 = 頭→尾（だんだん消える）、縦 = 内→外（両端をぼかす）
+    static Texture2D SweepTex(int w, int h)
     {
-        var t = Make(n, n);
-        var px = new Color32[n * n];
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        var t = Make(w, h);
+        var px = new Color32[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
             {
-                float dx = (x + 0.5f) / n * 2 - 1, dy = (y + 0.5f) / n * 2 - 1;
-                float d = Mathf.Sqrt(dx * dx + dy * dy), ang = Mathf.Atan2(dy, dx);
-                float ring = Mathf.Clamp01((d - 0.5f) / 0.12f) * Mathf.Clamp01((1f - d) / 0.05f);
-                float s = Mathf.Repeat(ang / (2 * Mathf.PI) * 3f, 1f);
-                px[y * n + x] = new Color(1, 1, 1, ring * Mathf.Pow(s, 3f));
+                float u = x / (w - 1f), v = (y + 0.5f) / h;
+                px[y * w + x] = new Color(1, 1, 1, Mathf.Pow(1f - u, 1.4f) * Mathf.SmoothStep(0f, 1f, Mathf.Min(v, 1f - v) / 0.28f));
             }
         t.SetPixels32(px); t.Apply(true);
         return t;

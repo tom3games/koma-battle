@@ -143,6 +143,72 @@ public static class MeshKit
         return mb.Mesh();
     }
 
+    // 断面をつないだ形の、断面の辺1本ぶんの帯（長さの向きはなめらか・辺の境は角が立つ）
+    public static Mesh LoftStrip(Vector3[][] rows, int s0, int s1, bool flip)
+    {
+        int n = rows.Length;
+        var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+        for (int i = 0; i < n; i++)
+            for (int k = 0; k < 2; k++)
+            {
+                var q = rows[i][k == 0 ? s0 : s1]; v.Add(q);
+                uv.Add(new Vector2(0.5f + q.x * 0.5f + q.y * 0.3f, 0.5f + q.z * 0.5f + q.y * 0.3f));
+            }
+        for (int i = 0; i < n - 1; i++)
+        {
+            int a = i * 2, b = a + 1, d = a + 2, c = a + 3;
+            if (flip) { t.Add(a); t.Add(c); t.Add(b); t.Add(a); t.Add(d); t.Add(c); }
+            else { t.Add(a); t.Add(b); t.Add(c); t.Add(a); t.Add(c); t.Add(d); }
+        }
+        var m = new Mesh();
+        m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0);
+        m.RecalculateNormals(); m.RecalculateBounds();
+        return m;
+    }
+
+    // 断面のふた
+    public static Mesh Fan(Vector3[] p, bool flip)
+    {
+        var v = new List<Vector3>(p); var uv = new List<Vector2>(); var t = new List<int>();
+        foreach (var q in p) uv.Add(new Vector2(0.5f + q.x * 0.5f, 0.5f + q.y));
+        for (int j = 1; j < p.Length - 1; j++) { t.Add(0); t.Add(flip ? j + 1 : j); t.Add(flip ? j : j + 1); }
+        var m = new Mesh();
+        m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0);
+        m.RecalculateNormals(); m.RecalculateBounds();
+        return m;
+    }
+
+    // 回転の残像の弧。u = 頭(0)→尾(1)、v = 内(0)→外(1)。長さは素材の UV の倍率で変える
+    public class SweepBuilder
+    {
+        public float mir = 1f;
+        readonly List<Vector3> v = new List<Vector3>(); readonly List<Vector2> uv = new List<Vector2>(); readonly List<Color> col = new List<Color>(); readonly List<int> t = new List<int>();
+        public void Arc(int count, int seg, float head, float deg, System.Func<float, float> rIn, System.Func<float, float> rOut, System.Func<float, float> y, float aIn, float aOut)
+        {
+            for (int c = 0; c < count; c++)
+            {
+                int s = v.Count;
+                for (int j = 0; j <= seg; j++)
+                {
+                    float u = j / (float)seg, a = (c * 360f / count + head - u * deg) * Mathf.Deg2Rad;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float r = k == 0 ? rIn(u) : rOut(u);
+                        v.Add(new Vector3(Mathf.Cos(a) * r, y(r), Mathf.Sin(a) * r * mir)); uv.Add(new Vector2(u, k)); col.Add(new Color(1f, 1f, 1f, k == 0 ? aIn : aOut));
+                    }
+                }
+                for (int j = 0; j < seg; j++) { int a = s + j * 2; t.Add(a); t.Add(a + 1); t.Add(a + 2); t.Add(a + 2); t.Add(a + 1); t.Add(a + 3); }
+            }
+        }
+        public Mesh Mesh()
+        {
+            var m = new Mesh();
+            m.SetVertices(v); m.SetUVs(0, uv); m.SetColors(col); m.SetTriangles(t, 0);
+            m.RecalculateBounds();
+            return m;
+        }
+    }
+
     // 内側を向いた球（空）。色は頂点色
     public static Mesh SkyDome(float r, Color top, Color mid, Color bottom)
     {

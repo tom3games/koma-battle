@@ -42,7 +42,7 @@ public static class Parts
 }
 
 // コマ1つ。物理は自前（高さ関数の上をすべる・跳ぶ）
-public class Koma
+public partial class Koma
 {
     public const float SpinBase = 240f;   // 2026-11-28 本人「全体の回転数の基礎をあげて」: 160→270（回転切れで終わるのを遅く）
     public int idx;
@@ -195,37 +195,8 @@ public class Koma
                 break;
         }
         float ry = 0.34f;
-        // 上（攻めの輪）: 下に鋼の受け皿、上に塗装の輪、刃は鋼
-        switch (top)
-        {
-            case 0:
-                Put(MeshKit.Frustum(0.56f, 0.6f, 0.05f, 40, true), steelDark, ry);
-                Put(MeshKit.Frustum(0.6f, 0.55f, 0.1f, 40, true), body, ry + 0.05f);
-                for (int i = 0; i < 4; i++) Blade(new Vector3(0.36f, 0.08f, 0.13f), steel, ry + 0.06f, i * 90f, 0.6f, -32f, 0, 1.25f);
-                break;
-            case 1:
-                Put(MeshKit.Frustum(0.86f, 0.82f, 0.06f, 48, true), steel, ry);
-                Put(MeshKit.Frustum(0.82f, 0.66f, 0.15f, 48, true), body, ry + 0.06f);
-                for (int i = 0; i < 8; i++) Blade(new Vector3(0.1f, 0.05f, 0.2f), steelDark, ry + 0.2f, i * 45f, 0.55f, 0, 0, 1f);
-                break;
-            case 2:
-                Put(MeshKit.Frustum(0.48f, 0.5f, 0.08f, 36, true), body, ry);
-                for (int i = 0; i < 3; i++) Blade(new Vector3(0.52f, 0.03f, 0.24f), steel, ry + 0.07f, i * 120f, 0.6f, -24f, 16f, 1f);
-                break;
-            case 3:
-                Put(MeshKit.Frustum(0.6f, 0.6f, 0.05f, 40, true), steelDark, ry);
-                Put(MeshKit.Frustum(0.58f, 0.5f, 0.1f, 40, true), body, ry + 0.05f);
-                for (int i = 0; i < 6; i++) Blade(new Vector3(0.28f, 0.06f, 0.08f), steel, ry + 0.06f, i * 60f, 0.62f, -48f, 0, 1f);
-                break;
-            case 4:
-                Put(MeshKit.Frustum(0.5f, 0.52f, 0.1f, 40, true), body, ry);
-                for (int i = 0; i < 2; i++)
-                {
-                    Blade(new Vector3(0.7f, 0.05f, 0.12f), steel, ry + 0.06f, i * 180f, 0.62f, -14f, 0, 1f);
-                    Blade(new Vector3(0.36f, 0.05f, 0.08f), steel, ry + 0.06f, i * 180f + 38f, 0.82f, -60f, 0, 1f);
-                }
-                break;
-        }
+        // 上（刃）: 形は KomaBlades.cs
+        BuildBlades(body, bodyDark, steelDark);
         // 芯: 色の付いた筒＋鋼の帽子＋ボルト
         Color coreC = core switch { 0 => new Color(0.36f, 0.5f, 0.38f), 1 => new Color(0.3f, 0.42f, 0.6f), 2 => new Color(0.3f, 0.3f, 0.33f), 3 => new Color(0.66f, 0.38f, 0.16f), _ => new Color(0.18f, 0.36f, 0.38f) };
         Put(MeshKit.Frustum(0.3f, 0.27f, 0.28f, 32, true), Paint(coreC), ry + 0.12f);
@@ -244,10 +215,10 @@ public class Koma
 
         CombineSpinner();
 
-        // 回転の残像（半透明の筋の輪）
-        var gm = m.Alpha(Color.Lerp(color, Color.white, 0.3f), m.Streak);
-        ghost = MeshKit.Obj("ghost", tilt, MeshKit.Disc(Radius * 1.22f, 32), gm).transform;
-        ghost.localPosition = Vector3.up * (ry + 0.12f);
+        // 回転の残像（刃ごとの筋。形は KomaBlades.cs）。刃と一緒に回す
+        var gm = m.Alpha(Color.Lerp(color, Color.white, 0.45f), m.Sweep);
+        ghost = MeshKit.Obj("ghost", spinner, SweepMesh(), gm).transform;
+        ghost.localPosition = Vector3.up * BladeY;
         ghost.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         ghostMat = ghost.GetComponent<MeshRenderer>().material;
 
@@ -364,18 +335,6 @@ public class Koma
             g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity; g.transform.localScale = Vector3.one;
         }
         foreach (var o in olds) { var mf = o.GetComponent<MeshFilter>(); if (mf.sharedMesh) Object.Destroy(mf.sharedMesh); o.SetActive(false); Object.Destroy(o); }
-    }
-
-    void Blade(Vector3 size, Material mat, float y, float yaw, float dist, float sweep, float pitch, float stretch)
-    {
-        // 回る向きに合わせて刃の向きを鏡写しにする（右回りは鏡写し、左回りはもとの形）
-        float mir = left ? 1f : -1f; yaw *= mir; sweep *= mir; pitch *= mir;
-        var f = Put(MeshKit.Box(size), mat, y);
-        var rot = Quaternion.Euler(0, yaw, 0);
-        f.transform.localRotation = rot;
-        f.transform.localPosition = rot * new Vector3(dist, 0, 0) + Vector3.up * y;
-        f.transform.localRotation *= Quaternion.Euler(pitch, sweep, 0);
-        f.transform.localScale = new Vector3(stretch, 1, 1);
     }
 
     static Mesh ArrowMesh()
@@ -519,12 +478,12 @@ public class Koma
             tilt.localScale = new Vector3(1 + sq * 0.5f, 1 - sq, 1 + sq * 0.5f);
             if (amp < 0.25f) { landT = 99f; tilt.localScale = Vector3.one; }
         }
-        float ga = alive ? Mathf.Lerp(0.0f, 0.55f, sr * sr) * (specialPhase > 0 ? 1.4f : 1f) : 0;
+        float ga = alive ? Mathf.Lerp(0.0f, sweepA, sr) * (specialPhase > 0 ? 1.4f : 1f) : 0;
         if (hitFlash > 0) { ga = 0.9f; hitFlash -= realDt; }
         if (frostT > 0 && alive) ga = Mathf.Max(ga, 0.75f);
-        var gc = frostT > 0 && alive ? new Color(0.6f, 0.88f, 1f) : Color.Lerp(color, Color.white, 0.3f); gc.a = Mathf.Clamp01(ga);
+        var gc = frostT > 0 && alive ? new Color(0.6f, 0.88f, 1f) : Color.Lerp(color, Color.white, 0.45f); gc.a = Mathf.Clamp01(ga);
         ghostMat.SetColor("_TintColor", gc * 0.5f);
-        ghost.localRotation = Quaternion.Euler(0, (left ? -1f : 1f) * spinAngle * 0.37f, 0);
+        SweepLen(w);
 
         // 着地の潰れが終わっている間は等倍に戻す（毎フレーム掛け続けて大きくなるのを防ぐ。2026-11-28 本人「ステージ全体を覆うエフェクト」の原因）
         if (landT >= 3f) tilt.localScale = Vector3.one;
