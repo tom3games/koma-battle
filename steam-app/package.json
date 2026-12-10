@@ -1,0 +1,31 @@
+{
+  "name": "gyro-ragnarok-steam-app",
+  "productName": "GYRO RAGNAROK",
+  "version": "0.1.0",
+  "description": "ジャイロ・ラグナロク PC 版（Electron の器）",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win dir",
+    "dist:mac": "electron-builder --mac dir"
+  },
+  "build": {
+    "appId": "com.tomoki-shoten.gyroragnarok",
+    "productName": "GYRO RAGNAROK",
+    "directories": { "output": "release" },
+    "files": ["src/**", "fonts/**", "package.json"],
+    "extraResources": [{ "from": "../docs", "to": "game", "filter": ["**/*", "!**/.DS_Store"] }],
+    "asarUnpack": ["node_modules/steamworks.js/**"],
+    "mac": { "category": "public.app-category.games", "target": "dir", "identity": null },
+    "win": { "target": [{ "target": "dir", "arch": ["x64"] }], "signAndEditExecutable": false }
+  },
+  "devDependencies": {
+    "@fontsource/m-plus-1": "5.3.2",
+    "electron": "38.2.0",
+    "electron-builder": "26.0.12"
+  },
+  "optionalDependencies": {
+    "steamworks.js": "0.4.0"
+  }
+}

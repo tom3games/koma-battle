@@ -30,3 +30,8 @@ art/face/.codex_imagegen/
 art/face/*.swift
 art/face/*.bak
 unity/*.blob
+
+steam-app/node_modules/
+steam-app/release/
+steam-app/steam_appid.txt
+steam-app/_*.png
