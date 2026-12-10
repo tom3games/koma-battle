@@ -36,6 +36,7 @@ public partial class KomaBoot : MonoBehaviour
     Vector2 touchMove;
     bool touchMode, touchAimOn, stickDash; Vector2 touchAimDir;
     bool touchDash, touchSpecial;
+    bool padMode, padSprint, padSpHeld, padSpDown;   // ゲームパッド（2026-12-10）
     Vector3 aimPoint;
     Transform reticle; LineRenderer aimLine;
     ParticleSystem sparks, dust;
@@ -259,6 +260,10 @@ public partial class KomaBoot : MonoBehaviour
             case "pause": paused = N(0) > 0; break;
             case "move": touchMove = new Vector2(N(0), N(1)); if (touchMove.sqrMagnitude > 1) touchMove.Normalize(); break;
             case "dash": touchDash = true; break;
+            // ゲームパッド: pad=使っている間、sprint=走る、padsp=必殺のボタン（右クリックと同じ扱い）
+            case "pad": padMode = N(0) > 0; if (!padMode) { padSprint = false; padSpHeld = false; padSpDown = false; } break;
+            case "sprint": padSprint = N(0) > 0; break;
+            case "padsp": { bool dn = N(0) > 0; if (dn && !padSpHeld && phase == "fight") padSpDown = true; padSpHeld = dn; break; }
             case "touchmode": touchMode = N(0) > 0; break;
             // 2026-11-25 本人「車のゲームみたいにマウスで視点変えたい」: 画面に固定したマウスの動きで向きと高さを変える
             case "mlock": mouseLook = N(0) > 0; break;
@@ -341,7 +346,7 @@ public partial class KomaBoot : MonoBehaviour
     void StartMatch()
     {
         phase = "count"; phaseT = 0; fightT = 0; sudden = false; endWin = -1; endT = 0;
-        touchMove = Vector2.zero; touchAimOn = false; touchDash = false; touchSpecial = false;
+        touchMove = Vector2.zero; touchAimOn = false; touchDash = false; touchSpecial = false; padSpDown = false; padSpHeld = false; rmbHold = false;
         camInit = true; Arena.ResetCollapse(); boardAnnounced = false; fires.Clear(); ClearChains(); pitForced = false; suddenAt = -1f;
         if (practice) nCpu = 1;
         { int st = practice ? 0 : PickStage(); Arena.SetStage(st); ApplyStageLook(st); BoardAt = st != 0 ? 1e9f : 40f; Emit("{\"t\":\"e\",\"k\":\"stage\",\"p\":" + st + ",\"name\":\"" + Arena.StageNames[st] + "\",\"desc\":\"" + Arena.StageDesc[st] + "\"}"); }
@@ -468,7 +473,7 @@ public partial class KomaBoot : MonoBehaviour
                 if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) move.y -= 1;
                 if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) move.x += 1;
                 if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) move.x -= 1;
-                sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) || padSprint;
                 // シフトを0.3秒以内に2回: 一時的な超加速
                 if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift))
                 {
@@ -489,12 +494,12 @@ public partial class KomaBoot : MonoBehaviour
                 move = CamRel(move);
                 dash = (!touchMode && Input.GetMouseButtonDown(0)) || touchDash;
                 // 2026-11-29 極大技: ゲージ5本の時は右クリック長押し（0.5秒）で進化版、短く押すと今の必殺（1回分）。5本でなければ今まで通りすぐ撃つ
-                if (!touchMode && Input.GetMouseButtonDown(1)) { if (EvoReady(player)) { rmbHold = true; rmbT = 0f; } else special = true; }
-                if (rmbHold) { if (Input.GetMouseButton(1)) { rmbT += realDt; if (rmbT >= 0.5f) { rmbHold = false; evoFire = true; } } else { rmbHold = false; special = true; } }
+                if ((!touchMode && Input.GetMouseButtonDown(1)) || padSpDown) { if (EvoReady(player)) { rmbHold = true; rmbT = 0f; } else special = true; }
+                if (rmbHold) { if (Input.GetMouseButton(1) || padSpHeld) { rmbT += realDt; if (rmbT >= 0.5f) { rmbHold = false; evoFire = true; } } else { rmbHold = false; special = true; } }
                 if (!EvoReady(player)) rmbHold = false;
                 evoCharge = rmbHold ? Mathf.Clamp01(rmbT / 0.5f) : 0f;
                 special |= touchSpecial;   // 2026-11-26 本人「必殺は右クリックだけでいい」
-                if (touchDash && Input.touchCount == 0 && !Input.GetMouseButtonDown(0))
+                if (touchDash && !padMode && Input.touchCount == 0 && !Input.GetMouseButtonDown(0))   // パッドは AimUpdate の狙い（矢印と同じ）のまま
                 {
                     // 画面のボタンのダッシュ: 動かしている向き、なければ近い相手へ
                     var t = Nearest(player);
@@ -505,7 +510,7 @@ public partial class KomaBoot : MonoBehaviour
             if (testMoveOn) move = testMove;
             // 2026-11-28 本人「Fで踏ん張り」: PC は F を押している間。スマホは踏ん張りボタン（左のスティックを離している間だけ有効）
             player.braceHold = !autoPlayer && ((!touchMode && Input.GetKey(KeyCode.F)) || (touchBrace && touchMove.sqrMagnitude < 0.01f));
-            touchDash = false; touchSpecial = false;
+            touchDash = false; touchSpecial = false; padSpDown = false;
             if (dash) TryDash(player, aimPoint);
             if (special) TrySpecial(player, aimPoint);
             if (evoFire) TryEvolved(player, aimPoint);
@@ -651,7 +656,12 @@ public partial class KomaBoot : MonoBehaviour
         float py = player.grounded ? player.pos.y : Arena.H(player.pos.x, player.pos.z) > -100 ? Mathf.Min(player.pos.y, Arena.H(player.pos.x, player.pos.z) + 0.5f) : player.pos.y;
         var plane = new Plane(Vector3.up, new Vector3(0, py, 0));
         bool touchOnly = touchMove.sqrMagnitude > 0.01f && !Input.GetMouseButton(0);
-        if (touchAimOn) { var ad = CamRel(touchAimDir); aimPoint = player.pos + new Vector3(ad.x, 0, ad.y) * 6.5f; }
+        if (padMode && !autoPlayer)
+        {   // パッド: 倒している向き。倒していなければ近い相手
+            if (touchMove.sqrMagnitude > 0.01f) { var pd = CamRel(touchMove.normalized); aimPoint = player.pos + new Vector3(pd.x, 0, pd.y) * 6.5f; }
+            else { var nt = Nearest(player); if (nt != null) aimPoint = nt.pos; }
+        }
+        else if (touchAimOn) { var ad = CamRel(touchAimDir); aimPoint = player.pos + new Vector3(ad.x, 0, ad.y) * 6.5f; }
         else if (!autoPlayer && mouseLook && ChaseOn) aimPoint = player.pos + new Vector3(Mathf.Sin(camYaw), 0, Mathf.Cos(camYaw)) * 6.5f;
         else if (!autoPlayer && !touchOnly && !touchMode && plane.Raycast(ray, out float d)) aimPoint = ray.GetPoint(d);
         if (autoPlayer) aimPoint = AimFor(player);
@@ -659,12 +669,12 @@ public partial class KomaBoot : MonoBehaviour
         // 2026-11-25 本人「スマホでやってる時コマから赤い線出てるの何」: 線をやめ、足元の短い山形の矢印（ダッシュの向き）にした。
         // スマホは右の指で狙っている間だけ。PC はマウスの位置に小さな印＋足元の矢印
         bool fight = phase == "fight" && player.alive && !autoPlayer;
-        bool show = fight && (touchMode ? touchAimOn : true);
+        bool show = fight && (!touchMode || padMode || touchAimOn);
         aimLine.enabled = false;
-        reticle.gameObject.SetActive(fight && !touchMode);
+        reticle.gameObject.SetActive(fight && !touchMode && !padMode);
         Vector3 dir = aimPoint - player.pos; dir.y = 0;
         player.SetArrow(show && dir.sqrMagnitude > 0.04f ? new Vector2(dir.x, dir.z).normalized : Vector2.zero);
-        if (!fight || touchMode) return;
+        if (!fight || touchMode || padMode) return;
         float gh = Arena.H(aimPoint.x, aimPoint.z);
         reticle.position = new Vector3(aimPoint.x, (gh > -100 ? gh : aimPoint.y) + 0.06f, aimPoint.z);
         reticle.localScale = Vector3.one * (player.dashCd > 0 ? 0.55f : 0.8f);

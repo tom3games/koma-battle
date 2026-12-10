@@ -12,7 +12,7 @@ export async function open(url, { w = 1280, h = 720, mobile = false, keepMode = 
   const p = await ctx.newPage()
   const errs = []
   p.on('console', m => { if (m.type() === 'error') errs.push(m.text()) })
-  p.on('pageerror', e => errs.push('pageerror ' + e.message))
+  p.on('pageerror', e => errs.push('pageerror ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 4).join(' < ')))
   const t0 = Date.now()
   await p.goto(url)
   await p.waitForFunction(() => window.__kbReady === true, null, { timeout: 180000 })

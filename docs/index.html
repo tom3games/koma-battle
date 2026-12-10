@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@500;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="TemplateData/ui.css?v=69">
+<link rel="stylesheet" href="TemplateData/ui.css?v=70">
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
@@ -212,6 +212,14 @@
   </div>
 </div>
 
+<div id="pause" hidden>
+  <div class="ps-card">
+    <b data-en="Paused">一時停止</b>
+    <div class="ps-btns"><button id="psResume" class="btn-main" data-en="Resume">つづける</button><button id="psQuit" class="btn-sub" data-en="Home">ホームへ</button></div>
+    <div class="ps-how" id="psHow"></div>
+  </div>
+</div>
+
 <div id="ldMini"><div class="ld-bar"><i id="ldFill"></i></div><span id="ldText">スタジアム設営中</span></div>
 
 <button id="btnMute" class="mute" aria-label="音" data-en-aria="Sound">
@@ -247,10 +255,11 @@
 })();
 window.KB_BUILD = { loader: "Build/docs.loader.js", data: "Build/docs.data.unityweb", framework: "Build/docs.framework.js.unityweb", code: "Build/docs.wasm.unityweb", company: "tom3games", product: "GYRO RAGNAROK", version: "1.0" };
 </script>
-<script src="TemplateData/sfx.js?v=69"></script>
-<script src="TemplateData/ng-words.js?v=69"></script>
-<script src="TemplateData/face-data.js?v=69"></script>
-<script src="TemplateData/face.js?v=69"></script>
-<script src="TemplateData/ui.js?v=69"></script>
+<script src="TemplateData/sfx.js?v=70"></script>
+<script src="TemplateData/ng-words.js?v=70"></script>
+<script src="TemplateData/face-data.js?v=70"></script>
+<script src="TemplateData/face.js?v=70"></script>
+<script src="TemplateData/ui.js?v=70"></script>
+<script src="TemplateData/pad.js?v=70"></script>
 </body>
 </html>

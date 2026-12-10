@@ -7,6 +7,9 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   let lang = (() => { const q = /[?&]lang=(ja|en)\b/.exec(location.search); if (q) return q[1]; let v = null; try { v = localStorage.getItem('koma-lang') } catch (e) {} if (v === 'ja' || v === 'en') return v; return /^ja/i.test(navigator.language || '') ? 'ja' : 'en' })()
   const tl = (ja, en) => lang === 'en' ? en : ja
   const SEP = () => tl('、', ', ')
+  // ゲームパッド（pad.js）: 使っている間はボタンの名前をパッドの物にする
+  const padOn = () => document.body.classList.contains('pad')
+  const pb = k => KB.padName ? KB.padName(k) : k
   const SLOTS = [
     { key: 'top', name: '上', parts: [
       { n: 'ブラッドファング', d: '攻め重視', f: '当てた時の削りが大きい。守りは薄い。', x: '' },
@@ -272,7 +275,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     let m; try { m = JSON.parse(s) } catch (e) { return }
     if (m.t === 's') { KB.state = m; hud(m); return }
     if (m.t === 'aim') { KB.aim = m; return }
-    if (m.t === 'e') { KB.events.push(m); if (KB.events.length > 400) KB.events.shift(); ev(m) }
+    if (m.t === 'e') { KB.events.push(m); if (KB.events.length > 400) KB.events.shift(); ev(m); if (KB.padEv) KB.padEv(m) }
   }
 
   // ---------- 画面の切り替え ----------
@@ -592,7 +595,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     $('btnBgm').textContent = bgmOn ? tl('オン', 'On') : tl('オフ', 'Off'); $('btnSe').textContent = sfxOn ? tl('オン', 'On') : tl('オフ', 'Off')
     document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('on', b.dataset.l === lang))
     const rule = tl('跳んで相手の頭上から落とすと大ダメージ。回転が尽きるか場外で負け。', 'Jump and drop onto an opponent from above for big damage. You lose when your spin runs out or you leave the arena.')
-    $('how').innerHTML = isTouch
+    $('how').innerHTML = padOn() ? padHow().map(r => `<span><b>${r[0]}</b>${r[1]}</span>`).join('') + `<p>${rule}</p>` : isTouch
       ? (lang === 'en'
         ? `<span><b>Left</b>Stick to move (drag outside it to look)</span><span><b>Right</b>Drag and release to dash (dive if airborne)</span><span><b>Star</b>Special when it glows (hold for ultimate)</span><span><b>Brace</b>While held (let go of the left stick)</span><p>${rule}</p>`
         : `<span><b>左</b>スティックで動く（外をなぞると視点）</span><span><b>右</b>倒して離すとダッシュ（空中なら急降下）</span><span><b>星</b>光ったら必殺（長押しで極大）</span><span><b>踏ん張り</b>押している間（左のスティックは離す）</span><p>${rule}</p>`)
@@ -784,7 +787,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
   document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { if (mode === b.dataset.m) return; mode = b.dataset.m; store.set('koma-mode', mode); Snd.play('ui', { vol: 0.4 }); renderLadder() })
   $('btnFight').onclick = () => { if (!KB.ready) return; Snd.init(); Snd.play('ui', { vol: 0.6 }); startMatch() }
   // マウスで視点: 試合中は画面にマウスを固定して、動いた量を Unity へ送る。Esc で解除、画面を押すと戻る
-  function lockMouse() { if (!isTouch && canvas.requestPointerLock && document.pointerLockElement !== canvas) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}) } catch (e) {} } }
+  function lockMouse() { if (!isTouch && !padOn() && canvas.requestPointerLock && document.pointerLockElement !== canvas) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}) } catch (e) {} } }
   let lookX = 0, lookY = 0
   // カメラ感度（設定のスライダー 0.5〜2.0・初期 1.0・保存 koma-sens）。マウスの視点とスマホの外なぞりの両方に掛ける
   let camSens = Math.max(0.5, Math.min(2, parseFloat(store.get('koma-sens', '1')) || 1))
@@ -843,7 +846,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     for (const it of PRAC_ITEMS) {
       const li = document.createElement('li'); li.dataset.id = it.id; if (pracDone[it.id]) li.className = 'done'
       li.innerHTML = '<i class="ck"></i><div><b></b><small></small></div>'
-      li.querySelector('b').textContent = it.n; li.querySelector('small').textContent = it.h
+      li.querySelector('b').textContent = it.n; li.querySelector('small').textContent = padOn() && PRAC_PAD()[it.id] || it.h
       ul.appendChild(li)
     }
     $('prCount').textContent = `${PRAC_ITEMS.filter(x => pracDone[x.id]).length}/${PRAC_ITEMS.length}`
@@ -924,10 +927,19 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     Snd.init(); Snd.play('ui', { vol: 0.6 })
     tutRender(); startMatch()
   }
+  const TUT_PAD = () => ({
+    move: ['左スティックで動く', 'コマを走らせてみる', 'Move with the left stick', 'Get your top rolling'],
+    dash: [`${pb('X')} で的へダッシュ`, '止まって押すと近い的へ。動きながらならその向きへ', `${pb('X')} to dash at the target`, 'Standing still aims at the nearest target. Moving aims where you go'],
+    air: [`${pb('A')} で跳んで、空中で ${pb('X')}`, '真ん中の低い所の的へ、上から落ちる', `Jump with ${pb('A')}, then ${pb('X')} in the air`, 'Drop onto the target in the low middle'],
+    sp: [`${pb('Y')} で必殺`, '下のゲージが光ったら撃てる', `${pb('Y')} for your special`, 'Fire it when the gauge glows'],
+    out: ['的を縁の外へ押し出す', '場外に落ちたら負け。相手も自分も同じ', 'Push the target off the edge', 'Whoever falls out loses. That goes for you too'],
+  })
   function tutText() {
     const s = TUT_STEPS[tut.i], en = lang === 'en'
+    if (padOn()) { const t = TUT_PAD()[s.id]; return en ? t.slice(2) : t.slice(0, 2) }
     return isTouch && s.tja ? (en ? s.ten : s.tja) : (en ? s.en : s.ja)
   }
+  function tutSkipLabel(stuck) { $('coSkip').textContent = (stuck ? tl('次へ', 'Next') : tl('飛ばす', 'Skip')) + (padOn() ? `（${pb('BACK')}）` : '') }
   function tutRender() {
     const c = $('coach'); if (!tut) { c.hidden = true; return }
     c.hidden = false; c.classList.remove('ok', 'stuck')
@@ -949,7 +961,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     $('coDots').innerHTML = TUT_STEPS.map((_, i) => `<i class="${i < tut.i ? 'on' : i === tut.i ? 'cur' : ''}"></i>`).join('')
     $('coMain').textContent = a; $('coSub').textContent = b
     $('coSkip').hidden = false; $('coGo').hidden = true
-    $('coSkip').textContent = tl('飛ばす', 'Skip')
+    tutSkipLabel(false)
     // 空中の段は的を真ん中の低い所へ（上から落ちやすい）。押し出す段は縁の近く（低い縁の切れ目の手前）へ。内側から押すと外へ出る
     // 前の段の必殺の当たりが残っている間は待ってから置く
     if (TUT_STEPS[tut.i].at) { const i0 = tut.i; tutPlaceT = performance.now() + 1000; setTimeout(() => { if (tut && tut.i === i0 && !tut.done) tutPlace() }, 1000) }
@@ -968,6 +980,8 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       tutRender()
     }, 700)
   }
+  // 文言だけ差し替える（的を置き直さない）
+  function tutRelabel() { if (!tut || tut.done) return; const [a, b] = tutText(); $('coMain').textContent = a; $('coSub').textContent = b; tutSkipLabel($('coach').classList.contains('stuck')) }
   function tutEv(m) {
     if (!tut || tut.done) return
     if (m.k === 'phit') tut.hitT = performance.now()
@@ -992,7 +1006,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     if (s.id === 'out' && du && du.a !== 0) { const r = Math.hypot(du.wx, du.wz); if (r > 22.8) { tut.lip = tut.lip || performance.now(); if (performance.now() - tut.lip > 800) { tut.lip = 0; if (performance.now() - (tut.hitT || 0) > 4000) { tutPlace(); return } send(`tp|${du.wx},${du.h + 0.2},${du.wz},${du.wx / r * 7},5,${du.wz / r * 7},1`) } } else tut.lip = 0 }
     // 的が置いた所から離れた（落ちて出直した・押し返した）ら、少し待って置き直す
     if (s.at && du && du.a !== 0 && performance.now() - tutPlaceT > 3500 && Math.hypot(du.wx - s.at[0], du.wz - s.at[1]) > 5) tutPlace()
-    if (performance.now() - tut.t0 > TUT_STUCK && !$('coach').classList.contains('stuck')) { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); $('coach').classList.add('stuck'); $('coSkip').textContent = tl('次へ', 'Next') }
+    if (performance.now() - tut.t0 > TUT_STUCK && !$('coach').classList.contains('stuck')) { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); $('coach').classList.add('stuck'); tutSkipLabel(true) }
   }
   function tutEnd(go) {
     tut = null; tutRender()
@@ -1033,20 +1047,55 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     if (now <= had) return ''
     store.set('koma-tech', String(now)); techApply()
     const rows = []
-    for (let i = had; i < now; i++) for (const r of (isTouch ? TECH[i].touch : TECH[i].pc)) rows.push(`<span><b>${tl(r[0], r[1])}</b>${tl(r[2], r[3])}</span>`)
+    for (let i = had; i < now; i++) if (padOn()) TECH_PAD()[i].forEach(r => rows.push(`<span><b>${r[0]}</b>${tl(r[1], r[2])}</span>`)); else for (const r of (isTouch ? TECH[i].touch : TECH[i].pc)) rows.push(`<span><b>${tl(r[0], r[1])}</b>${tl(r[2], r[3])}</span>`)
     return rows.length ? `<div class="rs-tech"><em>${tl('新しい技', 'New moves')}</em>${rows.join('')}</div>` : ''
   }
   // PC: 最初のうち（ブロンズ級の間）は試合の始めに3つ＋必殺の操作を数秒だけ出す
   let keysT = 0
   function keysShow() {
     const k = $('keys'); clearTimeout(keysT)
-    if (isTouch || practice || techLv() >= 1) { k.hidden = true; return }
+    if ((isTouch && !padOn()) || practice || techLv() >= 1) { k.hidden = true; return }
+    if (padOn()) k.innerHTML = padHow().slice(0, 5).filter(r => r[2]).map(r => `<span><b>${r[0]}</b>${r[1]}</span>`).join('')
+    else
     k.innerHTML = tl('<span><b>WASD</b>移動</span><span><b>左クリック</b>ダッシュ</span><span><b>Space</b>ジャンプ</span><span><b>右クリック</b>必殺</span>',
       '<span><b>WASD</b>Move</span><span><b>Left click</b>Dash</span><span><b>Space</b>Jump</span><span><b>Right click</b>Special</span>')
     k.hidden = false; k.classList.remove('fade')
     keysT = setTimeout(() => { k.classList.add('fade'); keysT = setTimeout(() => { k.hidden = true }, 600) }, 11000)
   }
   techApply()
+  // パッドの操作一覧 [ボタン, 中身, 最初から出すか]
+  const padHow = () => [
+    [tl('左スティック', 'Left stick'), tl('移動', 'Move'), 1], [`${pb('X')} / ${pb('RT')}`, tl('ダッシュ', 'Dash'), 1], [pb('A'), tl('ジャンプ', 'Jump'), 1], [pb('Y'), tl('必殺（長押しで極大）', 'Special (hold for ultimate)'), 1],
+    [tl('右スティック', 'Right stick'), tl('視点', 'Look')], [pb('B'), tl('踏ん張り（回転が減る）', 'Brace (spin drains)')], [pb('LT'), tl('速く', 'Run')], [pb('LB'), tl('超加速', 'Super boost')], [pb('RB'), tl('かち上げ', 'Uppercut tilt')], [pb('R3'), tl('相手に照準', 'Aim at opponent')], [pb('START'), tl('一時停止', 'Pause')],
+    ...(practice && !tut ? [[pb('BACK'), tl('練習の設定', 'Practice options')]] : []),
+  ]
+  const TECH_PAD = () => [
+    [[pb('LB'), '超加速', 'Super boost'], [pb('B'), '踏ん張り（回転が減る）', 'Brace (spin drains)'], [tl(`${pb('Y')} 長押し`, `Hold ${pb('Y')}`), '極大（ゲージ3本）', 'Ultimate (3 gauge bars)']],
+    [[pb('RB'), 'かち上げ', 'Uppercut tilt'], [pb('R3'), '相手に照準', 'Aim at opponent'], [pb('LT'), '速く走る', 'Run']],
+  ]
+  const PRAC_PAD = () => ({
+    dash: tl(`${pb('X')} で当てる`, `${pb('X')} into the target`), air: tl(`${pb('A')} で跳んで ${pb('X')}`, `${pb('A')} to jump, then ${pb('X')}`), upper: tl(`${pb('RB')} で傾けて当てる`, `Tilt with ${pb('RB')} and hit`),
+    brace: tl(`${pb('B')} で耐える`, `Hold ${pb('B')}`), sp: tl(`${pb('Y')}`, `${pb('Y')}`),
+  })
+  // pad.js が使う口
+  KB.ui = {
+    send, tl, go, lockMouse, padHow, sens: () => camSens, page: () => curPg, practice: () => practice, tut: () => !!tut,
+    snd: (n, vol) => { Snd.init(); Snd.play(n, { vol }) },
+    tutInput: () => { if (tut) tut.input = true },
+    toTitle: () => { show('title'); send('title') },
+    quitLabel: () => practice && !tut ? tl('タイトルへ', 'Title') : tl('ホームへ', 'Home'),
+    // 試合を途中でやめる（勝ち負けは付かない）
+    quit: () => {
+      if (tut) { tutEnd(false); return }
+      if (practice) { pracExit(); return }
+      resTok++; document.body.classList.remove('bz', 'bzevo', 'stage-intro')
+      send('title'); send('move|0,0'); send('aimoff'); send('brace|0')
+      $('onoma').classList.remove('on'); $('banner').classList.remove('on')
+      toHub('home')
+    },
+    // 使う機器が変わった: 出ている文言を作り直す
+    relabel: () => { renderSet(); pracRender(); if (tut) tutRelabel(); if (!$('keys').hidden) keysShow() },
+  }
 
   // ---------- HUD ----------
   const tagEls = []
@@ -1074,7 +1123,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       const full = ready && me.a === 1 && me.ok === 1
       $('spChip').classList.toggle('wait', ready && me.a === 1 && me.ok === 0); $('tSpBtn').classList.toggle('wait', ready && me.a === 1 && me.ok === 0)
       { const nn = Math.round(nd * 100); if ($('spChip').dataset.nd !== String(nn)) { $('spChip').dataset.nd = nn; $('spChip').style.setProperty('--nd', nn + '%') } }
-      { const rc = me.rc === 1 && me.a === 1; $('spChip').classList.toggle('rescue', rc); $('tSpBtn').classList.toggle('rescue', rc); const tx = $('spTxt'); const want = rc ? tl('復帰！　右クリック', 'Recover!  Right click') : evoR ? tl('極大技　右クリック長押し', 'Ultimate  Hold right click') : tl('必殺　右クリック', 'Special  Right click'); if (tx && tx.textContent !== want) tx.textContent = want }
+      { const rc = me.rc === 1 && me.a === 1; $('spChip').classList.toggle('rescue', rc); $('tSpBtn').classList.toggle('rescue', rc); const tx = $('spTxt'); const want = rc ? padOn() ? tl('復帰！　', 'Recover!  ') + pb('Y') : tl('復帰！　右クリック', 'Recover!  Right click') : evoR ? padOn() ? tl(`極大技　${pb('Y')} 長押し`, `Ultimate  Hold ${pb('Y')}`) : tl('極大技　右クリック長押し', 'Ultimate  Hold right click') : padOn() ? tl('必殺　', 'Special  ') + pb('Y') : tl('必殺　右クリック', 'Special  Right click'); if (tx && tx.textContent !== want) tx.textContent = want }
       $('spChip').classList.toggle('full', full); $('spFill').style.width = Math.min(100, me.g * 100).toFixed(0) + '%'
       $('tBrace').classList.toggle('on', me.br === 1)
       $('tSpBtn').classList.toggle('full', full)
