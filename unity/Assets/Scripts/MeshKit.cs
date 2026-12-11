@@ -50,8 +50,10 @@ public static class MeshKit
     public static Mesh Frustum(float r0, float r1, float h, int seg, bool caps, bool smooth = true)
     {
         var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+        var e = new List<Vector2>(); float hs = 0.5f * Mathf.Sqrt(h * h + (r1 - r0) * (r1 - r0));   // uv2: x=面の真ん中からの距離 y=半分の幅（m）。角の光に使う
         for (int j = 0; j <= seg; j++)
         {
+            e.Add(new Vector2(-hs, hs)); e.Add(new Vector2(hs, hs));
             float a = j * Mathf.PI * 2 / seg;
             float c = Mathf.Cos(a), s = Mathf.Sin(a);
             v.Add(new Vector3(c * r0, 0, s * r0)); uv.Add(new Vector2(j / (float)seg, 0));
@@ -64,7 +66,9 @@ public static class MeshKit
         }
         if (caps)
         {
-            int ct = v.Count; v.Add(new Vector3(0, h, 0)); uv.Add(new Vector2(0.5f, 0.5f));
+            int ct = v.Count; v.Add(new Vector3(0, h, 0)); e.Add(new Vector2(0, r1)); for (int j = 0; j <= seg; j++) e.Add(new Vector2(r1, r1));
+            e.Add(new Vector2(0, r0)); for (int j = 0; j <= seg; j++) e.Add(new Vector2(r0, r0));
+            uv.Add(new Vector2(0.5f, 0.5f));
             int s0 = v.Count;
             for (int j = 0; j <= seg; j++)
             {
@@ -82,7 +86,7 @@ public static class MeshKit
             for (int j = 0; j < seg; j++) { t.Add(cb); t.Add(b0 + j); t.Add(b0 + j + 1); }
         }
         var m = new Mesh();
-        m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0);
+        m.SetVertices(v); m.SetUVs(0, uv); m.SetUVs(1, e); m.SetTriangles(t, 0);
         m.RecalculateNormals(); m.RecalculateBounds();
         return m;
     }
@@ -148,9 +152,11 @@ public static class MeshKit
     {
         int n = rows.Length;
         var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+        var e = new List<Vector2>();
         for (int i = 0; i < n; i++)
             for (int k = 0; k < 2; k++)
             {
+                float hw = 0.5f * (rows[i][s1] - rows[i][s0]).magnitude; e.Add(new Vector2(k == 0 ? -hw : hw, hw));
                 var q = rows[i][k == 0 ? s0 : s1]; v.Add(q);
                 uv.Add(new Vector2(0.5f + q.x * 0.5f + q.y * 0.3f, 0.5f + q.z * 0.5f + q.y * 0.3f));
             }
@@ -161,7 +167,7 @@ public static class MeshKit
             else { t.Add(a); t.Add(b); t.Add(c); t.Add(a); t.Add(c); t.Add(d); }
         }
         var m = new Mesh();
-        m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0);
+        m.SetVertices(v); m.SetUVs(0, uv); m.SetUVs(1, e); m.SetTriangles(t, 0);
         m.RecalculateNormals(); m.RecalculateBounds();
         return m;
     }

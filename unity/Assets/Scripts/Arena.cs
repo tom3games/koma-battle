@@ -810,7 +810,11 @@ public static class Arena
         var basePlate = MeshKit.Obj("Base", root.transform, MeshKit.Frustum(Edge + 4f, Edge + 2.2f, 3.4f, 128, true), m.Base);
         basePlate.transform.localPosition = new Vector3(0, -6.4f, 0);
         baseObj = basePlate;
-        foreach (var d in ArcDeg) arcObjs.Add(MeshKit.Obj("Arc", root.transform, ArcMesh(d), m.Arc));
+        foreach (var d in ArcDeg)
+        {
+            var arc = MeshKit.Obj("Arc", root.transform, ArcMesh(d), m.Arc); arcObjs.Add(arc);
+            MeshKit.Obj("ArcTrim", arc.transform, ArcTrimMesh(d), m.ArcTrim);
+        }
         // 丘の氷の帯（滑る）。丘の時だけ出す
         foreach (var band in new[] { new Vector2(10.6f, 12.4f), new Vector2(15.6f, 17.4f) })
         {
@@ -988,13 +992,44 @@ public static class Arena
         return mesh;
     }
 
+    // 弧の台の角に付く鋼の枠（見た目だけ。高さ・当たりは変えない）
+    static Mesh ArcTrimMesh(float deg)
+    {
+        float c = deg * Mathf.Deg2Rad, w = 0.09f; int n = 22;
+        var ci = new List<CombineInstance>();
+        void Bar(float r, float y, float dr, float dy)
+        {
+            var rows = new Vector3[n + 1][];
+            for (int i = 0; i <= n; i++)
+            {
+                float a = c - ArcHalf + 2 * ArcHalf * i / n; Vector3 q(float rr, float yy) => new Vector3(Mathf.Cos(a) * rr, yy, Mathf.Sin(a) * rr);
+                rows[i] = new[] { q(r - dr, y - dy), q(r - dr, y + dy), q(r + dr, y + dy), q(r + dr, y - dy) };
+            }
+            for (int s = 0; s < 4; s++) ci.Add(new CombineInstance { mesh = MeshKit.LoftStrip(rows, s, (s + 1) % 4, true), transform = Matrix4x4.identity });
+        }
+        Bar(ArcR0 + 0.02f, Bowl(ArcR0) + ArcH - 0.03f, 0.05f, w * 0.5f); Bar(ArcR1 - 0.02f, Bowl(ArcR1) + ArcH - 0.03f, 0.05f, w * 0.5f);
+        Bar(ArcR0 - 0.02f, Bowl(ArcR0) + 0.06f, 0.05f, 0.07f); Bar(ArcR1 + 0.02f, Bowl(ArcR1) + 0.06f, 0.05f, 0.07f);
+        // 側面の縦の当て板
+        for (int k = 0; k <= 6; k++)
+        {
+            float a = c + Mathf.Lerp(-ArcHalf + 0.012f, ArcHalf - 0.012f, k / 6f);
+            foreach (var r in new[] { ArcR0, ArcR1 })
+            {
+                var g = Matrix4x4.TRS(new Vector3(Mathf.Cos(a) * r, Bowl(r) + ArcH * 0.5f, Mathf.Sin(a) * r), Quaternion.Euler(0, -a * Mathf.Rad2Deg, 0), Vector3.one);
+                ci.Add(new CombineInstance { mesh = MeshKit.Box(new Vector3(0.07f, ArcH, 0.1f)), transform = g });
+            }
+        }
+        var mesh = new Mesh(); mesh.CombineMeshes(ci.ToArray(), true, true); mesh.RecalculateBounds();
+        return mesh;
+    }
+
     static Mesh ArcMesh(float deg)
     {
         float c = deg * Mathf.Deg2Rad;
         var mb = new MeshKit.Builder();
         int n = 22;
         System.Func<float, float, float, Vector3> P = (ang, r, y) => new Vector3(Mathf.Cos(ang) * r, y, Mathf.Sin(ang) * r);
-        var side = new Vector2(0.02f, 0.5f);
+        var side = new Vector2(0.06f, 0.5f);
         for (int i = 0; i < n; i++)
         {
             float a0 = c - ArcHalf + 2 * ArcHalf * i / n, a1 = c - ArcHalf + 2 * ArcHalf * (i + 1) / n;

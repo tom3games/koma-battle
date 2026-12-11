@@ -78,7 +78,7 @@ public partial class KomaBoot : MonoBehaviour
 #endif
         QualitySettings.shadowDistance = 45f;
         QualitySettings.shadows = ShadowQuality.All;
-        QualitySettings.shadowResolution = ShadowResolution.Medium;
+        QualitySettings.shadowResolution = ShadowResolution.High;
         mats = new Materials();
 
         // 空とライト（暗い場内に真上の強い照明。金属が映り込む環境を作る）
@@ -87,7 +87,7 @@ public partial class KomaBoot : MonoBehaviour
         RenderSettings.ambientEquatorColor = new Color(0.17f, 0.17f, 0.19f);
         RenderSettings.ambientGroundColor = new Color(0.05f, 0.05f, 0.06f);
         RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
-        RenderSettings.customReflectionTexture = Materials.EnvCube();
+        RenderSettings.customReflectionTexture = Materials.EnvCube(0);
         RenderSettings.reflectionIntensity = 1f;
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogColor = new Color(0.04f, 0.045f, 0.06f); RenderSettings.fogStartDistance = 45; RenderSettings.fogEndDistance = 150;
@@ -98,7 +98,7 @@ public partial class KomaBoot : MonoBehaviour
         sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.85f;
         sun.transform.rotation = Quaternion.Euler(72f, -25f, 0); sunL = sun;
         var rim = new GameObject("Rim").AddComponent<Light>();
-        rim.type = LightType.Directional; rim.color = new Color(0.55f, 0.68f, 0.9f); rim.intensity = 0.35f; rim.renderMode = LightRenderMode.ForceVertex;
+        rim.type = LightType.Directional; rim.color = new Color(0.55f, 0.68f, 0.9f); rim.intensity = 0.55f; rim.renderMode = LightRenderMode.ForceVertex;
         rim.transform.rotation = Quaternion.Euler(18f, 160f, 0);
 
         // 背景は地下闘技場（ArenaBackdrop.cs）
@@ -303,7 +303,7 @@ public partial class KomaBoot : MonoBehaviour
             case "quality":
                 if (N(0) < 1)
                 {
-                    QualitySettings.shadowResolution = ShadowResolution.Low;
+                    QualitySettings.shadowResolution = ShadowResolution.Low; Shader.EnableKeyword("KB_LOW"); QualitySettings.antiAliasing = touchMode ? 2 : 0;
                     QualitySettings.shadowDistance = 28f; QualitySettings.shadowCascades = 1;
                     var sunL = GameObject.Find("Sun"); if (sunL) sunL.GetComponent<Light>().shadows = LightShadows.Hard;
                 }
@@ -1940,11 +1940,33 @@ public partial class KomaBoot : MonoBehaviour
     {
         Backdrop.SetStage(st);
         bool hill = st == 1, turn = st == 2, mob = st == 3;
-        if (sunL != null) { sunL.color = hill ? new Color(1f, 0.78f, 0.5f) : turn ? new Color(0.85f, 0.95f, 1f) : mob ? new Color(0.97f, 0.98f, 1f) : new Color(1f, 0.96f, 0.9f); sunL.intensity = hill ? 1.5f : mob ? 1.0f : 1.35f; sunL.transform.rotation = Quaternion.Euler(hill ? 38f : mob ? 62f : 72f, hill ? 55f : -25f, 0); }
-        RenderSettings.ambientSkyColor = hill ? new Color(0.36f, 0.3f, 0.25f) : turn ? new Color(0.24f, 0.32f, 0.42f) : mob ? new Color(0.34f, 0.36f, 0.4f) : new Color(0.27f, 0.29f, 0.34f);
-        RenderSettings.ambientEquatorColor = hill ? new Color(0.24f, 0.18f, 0.13f) : turn ? new Color(0.13f, 0.18f, 0.26f) : mob ? new Color(0.22f, 0.23f, 0.26f) : new Color(0.17f, 0.17f, 0.19f);
-        RenderSettings.fogColor = hill ? new Color(0.2f, 0.12f, 0.08f) : turn ? new Color(0.03f, 0.07f, 0.12f) : mob ? new Color(0.07f, 0.075f, 0.085f) : new Color(0.04f, 0.045f, 0.06f);
+        // 主の光（斜め上）。角度を少し寝かせて、コマの影と床の凹凸を出す
+        if (sunL != null)
+        {
+            sunL.color = hill ? new Color(1f, 0.8f, 0.56f) : turn ? new Color(0.84f, 0.94f, 1f) : mob ? new Color(1f, 0.97f, 0.92f) : new Color(1f, 0.93f, 0.82f);
+            sunL.intensity = hill ? 1.5f : mob ? 1.2f : 1.65f;
+            sunL.transform.rotation = Quaternion.Euler(hill ? 40f : mob ? 54f : 56f, hill ? 55f : -38f, 0);
+            sunL.shadowStrength = mob ? 0.84f : 0.88f;
+        }
+        // 地の明るさは控えめにして、明るい所と暗い所の差を出す。青みの空と暖かい主光で色を分ける
+        RenderSettings.ambientSkyColor = hill ? new Color(0.3f, 0.3f, 0.33f) : turn ? new Color(0.2f, 0.28f, 0.38f) : mob ? new Color(0.29f, 0.32f, 0.39f) : new Color(0.23f, 0.26f, 0.33f);
+        RenderSettings.ambientEquatorColor = hill ? new Color(0.2f, 0.17f, 0.15f) : turn ? new Color(0.11f, 0.17f, 0.25f) : mob ? new Color(0.25f, 0.26f, 0.29f) : new Color(0.15f, 0.15f, 0.17f);
+        RenderSettings.ambientGroundColor = hill ? new Color(0.09f, 0.06f, 0.04f) : mob ? new Color(0.16f, 0.16f, 0.17f) : new Color(0.05f, 0.05f, 0.06f);
+        RenderSettings.fogColor = hill ? new Color(0.12f, 0.09f, 0.08f) : turn ? new Color(0.03f, 0.07f, 0.12f) : mob ? new Color(0.07f, 0.075f, 0.085f) : new Color(0.04f, 0.04f, 0.048f);
+        RenderSettings.customReflectionTexture = Materials.EnvCube(Mathf.Clamp(st, 0, 3));
+        Shader.SetGlobalColor("_KBRim", hill ? new Color(0.62f, 0.7f, 0.85f) : turn ? new Color(0.35f, 0.75f, 0.95f) : mob ? new Color(0.75f, 0.8f, 0.9f) : new Color(0.95f, 0.72f, 0.5f));
         if (cam != null) cam.backgroundColor = hill ? new Color(0.14f, 0.08f, 0.06f) : turn ? new Color(0.02f, 0.05f, 0.09f) : mob ? new Color(0.06f, 0.065f, 0.075f) : new Color(0.03f, 0.035f, 0.045f);
+    }
+    // コマの真下の影を床へ渡す（KomaFloor.shader）
+    readonly Vector4[] floorK = new Vector4[4];
+    void LateUpdate()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            var k = i < komas.Count ? komas[i] : null;
+            floorK[i] = k != null && k.root && k.root.activeInHierarchy ? new Vector4(k.pos.x, k.pos.y, k.pos.z, k.Radius * 1.2f) : Vector4.zero;
+        }
+        Shader.SetGlobalVectorArray("_KBK", floorK);
     }
     bool camShotOn; Vector3 camShotPos, camShotLook;
     float camIdleT; public float RecenterHalf = 1.0f; const float RecenterIdle = 0.6f, RecenterR = 0.68f;

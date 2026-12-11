@@ -139,9 +139,9 @@ public partial class Koma
     }
 
     // 金属の部品（削り目）・塗装の部品（はげ）・黒い樹脂
-    Material Metal(float shade, float gloss = 0.78f) => mats.Lit(new Color(shade, shade * 1.01f, shade * 1.04f), gloss, 0.95f, mats.Brushed);
-    Material Paint(Color c) => mats.Lit(Color.Lerp(c, Color.white, 0.12f) * 1.1f, 0.5f, 0.25f, mats.Worn);
-    Material Resin() => mats.Lit(new Color(0.07f, 0.075f, 0.085f), 0.35f, 0.1f);
+    Material Metal(float shade, float gloss = 0.78f) => mats.Metal(new Color(shade, shade * 1.01f, shade * 1.04f), gloss, 0.9f, mats.Brushed, shade > 0.5f ? 0.8f : 0.45f);
+    Material Paint(Color c) => mats.Metal(c * 0.94f, 0.76f, 0.3f, mats.Worn, 0.6f);
+    Material Resin() => mats.Metal(new Color(0.07f, 0.075f, 0.085f), 0.35f, 0.1f, null, 0.15f);
 
     void BuildVisual(Materials m)
     {
@@ -153,7 +153,7 @@ public partial class Koma
         var bodyDark = Paint(Color.Lerp(color, Color.black, 0.45f));
         var steel = Metal(0.85f, 0.88f);
         var steelDark = Metal(0.22f, 0.45f);
-        var brass = mats.Lit(new Color(0.72f, 0.56f, 0.3f), 0.8f, 0.95f, mats.Brushed);
+        var brass = mats.Metal(new Color(0.66f, 0.5f, 0.27f), 0.8f, 0.9f, mats.Brushed, 0.5f);
         var resin = Resin();
 
         // 足

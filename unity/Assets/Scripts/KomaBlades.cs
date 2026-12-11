@@ -31,7 +31,7 @@ public partial class Koma
     void BuildBlades(Material body, Material bodyDark, Material steelDark)
     {
         // 刃の鋼は明るめ（映り込みだけの鋼は暗い床に溶けて輪郭が消える）
-        var steel = mats.Lit(new Color(0.86f, 0.88f, 0.92f), 0.62f, 0.35f, mats.Brushed);
+        var steel = mats.Metal(new Color(0.9f, 0.92f, 0.96f), 0.74f, 0.6f, mats.Brushed, 0.8f);
         switch (top)
         {
             case 0: // ブラッドファング: 前へ食らいつく三本の太い鉤爪。背が塗装、噛む側が鋼
