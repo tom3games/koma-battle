@@ -50,6 +50,7 @@ public partial class KomaBoot : MonoBehaviour
     int endWin = -1; string endWhy = ""; float endT;
     System.Random rng = new System.Random();
     // 勝ち抜き戦（2026-12-09）: 次の試合の CPU を指定する。cpuFix[i] = {上, 芯, 足, 必殺, パッシブ, 左回転}（null ならランダム）
+    float pSoulRate = 0.03f;   // 魂喰らいの回復（熟練度で 3〜5%）
     float pGaugeMul = 1f;   // 熟練度（2026-12-09 v=62）: 必殺のたまりの倍率
     float pAtkMul = 1f, pDefMul = 1f, pStamMul = 1f, pDurStart = 1f;   // コイン（2026-12-09）: 強化の倍率と、修理しなかった時の始まりの耐久（割合）
     int[][] cpuFix = new int[4][]; float[] cpuSpinMul = { 1f, 1f, 1f, 1f }; float cpuReactMul = 1f;
@@ -199,7 +200,7 @@ public partial class KomaBoot : MonoBehaviour
             case "auto": autoPlayer = N(0) > 0; break;
             case "cpuset": { int ci = Mathf.Clamp((int)N(0), 1, 3); cpuFix[ci] = new[] { (int)N(1), (int)N(2), (int)N(3), (int)N(4), (int)N(5), (int)N(6) }; cpuSpinMul[ci] = nums.Length > 7 ? N(7) : 1f; bossTierSet[ci] = nums.Length > 8 ? (int)N(8) : BossTierFromSp(cpuFix[ci][3]); break; }   // 勝ち抜き戦: CPU i の装備と回転の量（倍率）
             case "cpuspin": for (int ci = 1; ci < 4; ci++) cpuSpinMul[ci] = Mathf.Clamp(N(0), 0.3f, 3f); break;   // 勝ち抜き戦: ランダムの CPU 全員の回転の量（倍率）
-            case "gmod": pGaugeMul = Mathf.Clamp(N(0), 0.8f, 1.5f); break;
+            case "gmod": pGaugeMul = Mathf.Clamp(N(0), 0.8f, 1.5f); pSoulRate = nums.Length > 1 ? Mathf.Clamp(N(1), 0.03f, 0.05f) : 0.03f; break;
             case "pmod": pAtkMul = Mathf.Clamp(N(0), 0.5f, 2f); pDefMul = Mathf.Clamp(N(1), 0.5f, 2f); pStamMul = Mathf.Clamp(N(2), 0.5f, 2f); pDurStart = Mathf.Clamp(N(3), 0.1f, 1f); break;   // 自分のコマ: 攻撃・守り・持久の倍率、パーツの始まりの耐久
             case "cpuclear": for (int ci = 0; ci < 4; ci++) { cpuFix[ci] = null; cpuSpinMul[ci] = 1f; bossTierSet[ci] = -1; bs[ci] = null; } cpuReactMul = 1f; break;
             case "proj": {   // 検査用: ステージの縁の32点を画面に写した座標（x, y, 手前=1/後ろ=0）

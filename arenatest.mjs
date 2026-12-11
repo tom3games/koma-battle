@@ -5,7 +5,7 @@
 import { open, wait, send } from './lib.mjs'
 const url = process.argv[2] || 'http://localhost:5393/', N = +(process.argv[3] || 18)
 const { b, p, errs } = await open(url, { w: 800, h: 450 })
-const NG = []; const ok = (c, m) => { if (!c) { NG.push(m); console.log('NG ' + m) } }
+const window0 = {}; const NG = []; const ok = (c, m) => { if (!c) { NG.push(m); console.log('NG ' + m) } }
 await p.click('#btnPlay'); await wait(300)
 await p.evaluate(() => { document.querySelector('#vsPick button[data-n="3"]').click() })
 const order = [0, 3, 1, 2, 3, 0, 2, 1, 3, 3, 2, 0, 1, 0, 3, 2, 1, 1, 3, 0, 2, 2, 0, 1, 3]   // 2026-11-30 メビウス・アリーナ（3）を足した
@@ -20,6 +20,7 @@ for (let i = 0; i < N; i++) {
   const a = await p.evaluate(() => window.KB.events.filter(e => e.k === 'arena').pop())
   const tag = `#${i + 1} stage${st}${viaTitle ? ' (タイトル経由)' : ''}`
   ok(a.stage === st && a.built === st, `${tag}: ステージ番号 ${a.stage}/${a.built}`)
+  ;(window0[st] ??= a.verts); ok(a.verts === window0[st] && (st === 3 || a.verts > 18000), `${tag}: 床の頂点の数が減った ${a.verts}/${window0[st]}`)
   ok(a.bad === 0, `${tag}: 床の頂点のずれ ${a.bad}/${a.verts}`)
   ok(a.pieces > 0 && a.pOn === a.pWant && a.pOk === a.pWant && a.pWant === (st === 3 ? a.pieces - 16 : a.pieces), `${tag}: 床の破片 ${a.pOk}/${a.pOn}/${a.pWant}/${a.pieces}`)
   ok(a.base === (st === 3 ? 0 : 1) && a.pitPiece === 1 && a.mat === 1, `${tag}: 土台${a.base} 中央の床${a.pitPiece} 床の材質${a.mat}`)

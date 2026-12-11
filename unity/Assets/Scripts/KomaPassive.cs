@@ -121,7 +121,7 @@ public partial class KomaBoot
     void PasSoul(Koma from, Koma to, float dmg)
     {
         if (from.pas != 2 || !from.alive) return;
-        from.spin = Mathf.Min(from.spinMax, from.spin + dmg * 0.1f);   // 2026-11-29 本人: 回復を 40%→10% に
+        from.spin = Mathf.Min(from.spinMax, from.spin + dmg * (from.isPlayer ? pSoulRate : 0.03f));   // 2026-12-11 本人: 10%→3%（熟練度で 4%・5%。CPU は 3%）
         if (from.pasCd <= 0) { EmitEv("pas", from, 2); from.pasCd = 3f; }
         var ep = new ParticleSystem.EmitParams();
         for (int i = 0; i < 9; i++)

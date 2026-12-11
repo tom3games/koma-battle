@@ -699,7 +699,7 @@ public static class Arena
 
     // ---------- 見た目 ----------
     // 床の形を作り直す物の一覧（頂点の高さを今のステージの FloorH に合わせて更新する）
-    class Deform { public Mesh mesh; public float off; public GameObject go; }
+    class Deform { public Mesh mesh; public float off; public GameObject go; public bool[] skirt; }   // skirt = 側面の下端（高さを変えない頂点）。作った時に決める
     static readonly List<Deform> deforms = new List<Deform>();
     static readonly List<MeshRenderer> floorRends = new List<MeshRenderer>();
     static readonly List<GameObject> arcObjs = new List<GameObject>(), iceObjs = new List<GameObject>(), turnObjs = new List<GameObject>();
@@ -707,7 +707,7 @@ public static class Arena
     class TurnPart { public GameObject go; public int ring; }
     static readonly List<TurnPart> turnParts = new List<TurnPart>();
     static Materials mat0;
-    static void Reg(GameObject g, float off = 0f) { deforms.Add(new Deform { mesh = g.GetComponent<MeshFilter>().sharedMesh, off = off, go = g }); }
+    static void Reg(GameObject g, float off = 0f) { var me = g.GetComponent<MeshFilter>().sharedMesh; deforms.Add(new Deform { mesh = me, off = off, go = g, skirt = System.Array.ConvertAll(me.vertices, p => p.y <= -3.3f) }); }
     static int builtStage = 0;
     // ステージを切り替える（試合の開始時。同じステージなら何もしない）
     public static void SetStage(int st)
@@ -719,10 +719,11 @@ public static class Arena
         bool same = st == Stage && builtStage == st;
         if (same && BadVerts(1) == 0) { CollapseR = cr0; PitR = pr0; secMask = sm0; return; }
         Stage = st; builtStage = st;
+        // 2026-12-11 本人「ステージの端っこが描写されないことがある」の根本: 側面の下端を今の高さ（-3.3 以下）で見分けていたので、メビウスで -12 に沈めた外周が次のステージで戻らなかった → 作った時の印 skirt で見分ける
         foreach (var d in deforms)
         {
             var v = d.mesh.vertices;
-            for (int i = 0; i < v.Length; i++) if (v[i].y > -3.3f) { float h = FloorH(v[i].x * 0.99999f, v[i].z * 0.99999f); if (st == 2 && v[i].x * v[i].x + v[i].z * v[i].z > (R + 0.05f) * (R + 0.05f)) h = -3.2f - d.off; if (st == 3 && v[i].x * v[i].x + v[i].z * v[i].z > (R3 + 0.03f) * (R3 + 0.03f)) h = HideY3 - d.off; v[i].y = (h < -100 ? v[i].y : h) + d.off; }
+            for (int i = 0; i < v.Length; i++) if (!d.skirt[i]) { float h = FloorH(v[i].x * 0.99999f, v[i].z * 0.99999f); if (st == 2 && v[i].x * v[i].x + v[i].z * v[i].z > (R + 0.05f) * (R + 0.05f)) h = -3.2f - d.off; if (st == 3 && v[i].x * v[i].x + v[i].z * v[i].z > (R3 + 0.03f) * (R3 + 0.03f)) h = HideY3 - d.off; v[i].y = (h < -100 ? v[i].y : h) + d.off; }
             d.mesh.vertices = v; d.mesh.RecalculateNormals(); d.mesh.RecalculateBounds();
         }
         foreach (var r in floorRends) r.sharedMaterial = FloorMatFor(st);
@@ -748,7 +749,7 @@ public static class Arena
             var v = d.mesh.vertices;
             for (int i = 0; i < v.Length; i++)
             {
-                if (v[i].y <= -3.3f) continue;   // 側面の下端は作り直しの対象外
+                if (d.skirt[i]) continue;   // 側面の下端は作り直しの対象外
                 float rr2 = v[i].x * v[i].x + v[i].z * v[i].z;
                 float want;
                 if (Stage == 2 && rr2 > (R + 0.05f) * (R + 0.05f)) want = -3.2f;

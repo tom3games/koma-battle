@@ -48,7 +48,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       { n: 'なし', d: 'なし', f: 'パッシブを付けない。', x: '' },
       { n: '逆鱗', d: 'ピンチで強化', f: '回転3割未満で攻撃が25%上がる。', x: '' },
       { n: '天翔', d: '空中で強化', f: '空中で急降下の威力が上がる。', x: '' },
-      { n: '魂喰らい', d: '当てて回復', f: '当てた分の10%を回復。', x: '' },
+      { n: '魂喰らい', d: '当てて回復', f: '当てた分の3%を回復。熟練度IIIで4%、Vで5%。', x: '' },
       { n: '雷鳴の刻印', d: '3回当てて雷', f: '3回当てると雷が落ちる。', x: '' },
       { n: '不屈', d: '1度だけ復活', f: '回転0で1度だけ回転15%で復活。場外では働かない。', x: '' },
       { n: '紅蓮の轍', d: '炎の跡', f: '通った跡に炎が残り、踏んだ相手を削る。', x: '' },
@@ -191,6 +191,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     prof.ms = ms
   }
   const msGauge = p => 1 + MS_GAUGE * MS_KEYS.reduce((a, k) => a + msInfo(k, p[k]).l, 0) / MS_KEYS.length
+  const msSoul = () => { const l = msInfo('pas', 3).l; return l >= 5 ? 0.05 : l >= 3 ? 0.04 : 0.03 }   // 魂喰らいの回復の割合
   const msNames = () => { const o = []; for (const k of MS_KEYS) { const n = msInfo(k, pick[k]).mei; if (n) o.push(n) } return o }
 
   const pick = { top: 0, core: 0, leg: 0, dir: 0, sp: 0, pas: 0 }
@@ -891,7 +892,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
     KB.match = curMatch; matchCpu = cpuN
     { const m = k => 1 + UPG_STEP * upgLv(k); send(`pmod|${m('atk').toFixed(3)},${m('def').toFixed(3)},${m('stam').toFixed(3)},${!practice && prof.dmg ? DMG_DUR : 1}`) }
     msUsed = practice ? null : MS_KEYS.map(k => [k, pick[k]])
-    send(`gmod|${(practice ? 1 : msGauge(pick)).toFixed(3)}`)
+    send(`gmod|${(practice ? 1 : msGauge(pick)).toFixed(3)},${msSoul()}`)
     send(`start|${pick.top},${pick.core},${pick.leg},${cpuN},${practice ? pracSp : pick.sp},${pick.dir},${pick.pas - 1}`)
     lockMouse()
   }
@@ -1678,7 +1679,7 @@ const UI_V = (() => { try { return new URL(document.currentScript.src).searchPar
       ['None', 'None', 'No passive equipped.'],
       ['Wrath', 'Boost in a pinch', 'Attack +25% while spin is below 30%.'],
       ['Skyward', 'Boost in the air', 'Dive attacks deal more damage while airborne.'],
-      ['Soul Eater', 'Heal on hit', 'Recover 10% of the damage you deal.'],
+      ['Soul Eater', 'Heal on hit', 'Recover 3% of the damage you deal. 4% at Mastery III, 5% at V.'],
       ['Thunder Mark', 'Lightning on 3 hits', 'Lightning strikes after you land 3 hits.'],
       ['Unbroken', 'Revive once', 'At 0 spin, revive once with 15% spin. Does not work on ring-outs.'],
       ['Crimson Trail', 'Fire trail', 'Fire stays along your path and burns opponents who step on it.'],
